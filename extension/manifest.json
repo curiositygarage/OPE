@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "On-Page Editor — family OPE",
+  "version": "3.0.0",
+  "description": "Inject a visual editor into the page you are looking at: move blocks, retype wording, delete blocks, draw rules, then save the edited HTML.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "On-Page Editor"
+  },
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "web_accessible_resources": [
+    { "resources": ["ope.js"], "matches": ["<all_urls>"] }
+  ]
+}

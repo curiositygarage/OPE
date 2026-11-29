@@ -17,6 +17,32 @@ files and the server is gone. What a session *does* leave behind in the served d
 `<!-- ope-ver: N -->` marker in the pages it saved, a `<page>.bak` per saved page, and
 `changes.md` — plain files you can read, diff or delete on their own.
 
+
+## The nine buttons (consolidated engine, 2026-11-29)
+
+`ope.js` is now 829 lines / `serve.py` 315 (was 478 / 241). The original five behave as before;
+four are new, and three behaviours changed:
+
+| Button | Notes |
+|---|---|
+| 👁 View Mode · 🖐 Move Blocks · ✏️ Edit Text · 💾 Save · ↩ Reload | unchanged |
+| 🗑 **Delete Block** | removes a picked block, offers Undo in a toast |
+| 📏 **Draw Line** | drag a rule anywhere (Shift = horizontal), resizable, deletable |
+| 📄 **PDF** | `serve.py` route `/pdf`, prints the page through headless Chrome |
+| ⬇ **Download HTML** | no server needed — `downloadOnSaveFail` hands back the edited file |
+
+Changed: drag writes **millimetres** and compensates ancestor `transform:scale`/CSS zoom
+(`dUnitScale`/`dEffScale`); arrow keys nudge 0.5 mm (Shift 0.1 mm); after a save you return to the
+mode you were in (`restoreModeAfterSave`).
+
+**Print hygiene is mandatory on any page that styles editable blocks.** An editor outline such as
+`body.ope-move [data-blk]{outline:1px dashed rgba(37,99,235,.55)}` will bake into any PDF printed
+from the page (measured: 18,928 blue dashed pixels). The engine now ships a `@media print` override;
+if you add your own mode styles, include the same override.
+
+**Do not strip every `[contenteditable]` on save.** Mark the nodes the editor bound with
+`data-ope-ce` and strip only those, or you delete fields the host page authored itself.
+
 ## Use this when
 
 - A static page or a hand-written artifact needs layout or copy changes, and the person making them

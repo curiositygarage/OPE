@@ -14,6 +14,47 @@ version.
 
 ---
 
+## Consolidated engine (2026-11-29) — what changed
+
+This release replaces `ope.js` (478 → **829** lines) and `serve.py` (241 → **315** lines) with the
+build consolidated by Hermes from Yún's 26 shipped files / 4 distinct builds. **Nothing was
+removed**; the five original buttons behave as before.
+
+| Added | What it does |
+|---|---|
+| 📏 **Draw Line** | Drag to draw a rule anywhere on the sheet; Shift keeps it horizontal; resizable from its right end; deletable like any block. |
+| 🗑 **Delete Block** | Removes a picked block with an **Undo** toast (no confirm dialog). |
+| 📄 **Generate PDF** | `serve.py` gained a `/pdf` route (`--print-to-pdf`), so the edited page saves as a print-ready PDF. |
+| ⬇ **Download HTML** | With **no server running**, Save downloads the edited page instead of failing silently (`downloadOnSaveFail`). |
+| Arrow-key nudge | Click a block, nudge 0.5 mm (Shift 0.1 mm) with a live mm readout. |
+| Millimetre-accurate drag | `dUnitScale` / `dEffScale` write `mm` (not px) and compensate ancestor `transform:scale` / CSS zoom — required for print-exact forms. |
+| `@media print` handling | Toolbar, mode outlines and focus rings never print. Without this, `body.ope-move [data-blk]`'s blue dashed outline bakes **18,928** pixels into any printed PDF. |
+| `restoreModeAfterSave` | Returns you to the mode you were in after a save instead of dropping to View. |
+
+### Two defects fixed in this release
+
+1. **Save stripped the host page's own fields.** A blanket `querySelectorAll('[contenteditable]')`
+   strip removed fields the page authored itself (measured: a form went 4 → 3). Fixed by marking
+   only editor-bound nodes with `data-ope-ce` and stripping only those.
+2. **Saving from View Mode baked `<body class="ope-view">`** into the file, so the page reloaded
+   hidden. Fixed by stripping the view class before serialising.
+
+### Also in the tree (not previously published)
+
+- `extension/` — an MV3 Chrome extension that injects the engine into the tab you're on
+  (`chrome.scripting`), plus `bookmarklet.txt`: the whole engine inline (~39 KB) that works on any
+  page including `file://`, with no install and no server. The engine needs **no knowledge of the
+  page** — only the selectors to bind and a save sink, both supplied at click time.
+- `tools/inject_ope.py` — `--discover` *proposes* selectors and changes nothing; then inject with
+  `--draggable/--editable`, `--units mm --mm-anchor '#sheet' --mm-width 148`, `--start edit`,
+  `--remove` or `--force`. Keeps a `.bak`, is idempotent, and refuses to stack a second engine.
+- `docs/CAPABILITY-DIFF.md` — the measured comparison against the previous release.
+
+Independent verification of this release (marker-by-marker grep, line-level defect confirmation,
+and the CI gates run against the merged tree) is recorded in `docs/CAPABILITY-DIFF.md`.
+
+---
+
 ## OPE is not an application
 
 This is the most important thing to understand about the project, and it is why OPE is

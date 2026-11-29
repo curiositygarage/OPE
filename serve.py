@@ -2,6 +2,7 @@
 """OPE v2 — local preview server + save endpoint for on-page editing.
 
 - Serves static files (HTML/SVG/JS) from the project directory.
+- POST /pdf?file=<page>  renders the live DOM to PDF (WeasyPrint), no save
 - POST /save?file=<page> accepts JSON {html, ope_ver, changes, page}, validates the
   path stays inside the project, rejects stale tabs with HTTP 409, auto-bumps the
   ope-ver marker, writes a .bak before overwriting, and appends a change log.
@@ -36,7 +37,18 @@ import json
 import re
 import datetime
 
-BASE = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+# Serve the folder the server is STARTED IN when it holds pages, so
+#   cd myproject && python3 ~/.hermes/ope/serve.py 8892
+# serves myproject — not the package directory (which is what it used to do,
+# giving a 404 on every page while ope.js still resolved). OPE_BASE overrides.
+_ENV_BASE = os.environ.get('OPE_BASE')
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+try:
+    _CWD = os.path.realpath(os.getcwd())
+    _CWD_HAS_PAGES = any(f.endswith(('.html', '.htm')) for f in os.listdir(_CWD))
+except OSError:
+    _CWD, _CWD_HAS_PAGES = _SCRIPT_DIR, False
+BASE = os.path.realpath(_ENV_BASE) if _ENV_BASE else (_CWD if _CWD_HAS_PAGES else os.path.realpath(_SCRIPT_DIR))
 os.chdir(BASE)
 
 CHANGES_FILE = os.path.join(BASE, 'changes.md')
@@ -134,6 +146,11 @@ class H(http.server.SimpleHTTPRequestHandler):
             self._send(415, 'Content-Type: application/json required — cross-site writes are refused')
             return
 
+        # --- PDF export: render the POSTed live DOM, never touch the saved file ----
+        if parsed.path.rstrip('/').endswith('/pdf'):
+            self._do_pdf(qs)
+            return
+
         # --- bounded read (a parked thread is not a DoS) --------------------------
         try:
             length = int(self.headers.get('Content-Length', 0))
@@ -182,6 +199,63 @@ class H(http.server.SimpleHTTPRequestHandler):
 
         self._send(200, json.dumps({'ok': True, 'file': fname, 'version': next_ver, 'changes': len(changes),
                                     'marker_inserted': MARKER_RE.search(data) is None}), 'application/json')
+
+    def _do_pdf(self, qs):
+        """POST /pdf?file=<page> — render the POSTed live DOM to PDF via WeasyPrint.
+
+        Pure render: it does not touch the saved file, the version marker or
+        changes.md. Accepts JSON {html, page} or raw HTML. Body from V-A
+        (22 live deployments), guards unified with the save path.
+        """
+        try:
+            from weasyprint import HTML
+        except Exception as e:
+            self._send(500, 'weasyprint unavailable: %s' % e)
+            return
+        fname = (qs.get('file') or ['index.html'])[0]
+        target = os.path.realpath(os.path.join(BASE, fname))
+        if os.path.commonpath([BASE, target]) != BASE or os.path.splitext(target)[1] not in ('.html', '.htm'):
+            self._send(403, 'forbidden')
+            return
+        try:
+            length = int(self.headers.get('Content-Length', 0))
+        except (TypeError, ValueError):
+            self._send(400, 'bad Content-Length')
+            return
+        if not 0 <= length <= MAX_BODY:
+            self._send(413, 'payload too large (limit %d bytes)' % MAX_BODY)
+            return
+        body = self.rfile.read(length)
+        data = body
+        if body[:1] == b'{':
+            try:
+                j = json.loads(body.decode('utf-8'))
+                if isinstance(j.get('html'), str):
+                    data = j['html'].encode('utf-8')
+            except Exception:
+                pass
+        # the temp file must live inside BASE so relative assets (headshots, fonts) resolve
+        tmp_path = os.path.join(BASE, '.ope_pdf_%s.html' % datetime.datetime.now().strftime('%Y%m%d_%H%M%S_%f'))
+        try:
+            with open(tmp_path, 'wb') as f:
+                f.write(data)
+            pdf_bytes = HTML(filename=tmp_path, base_url=BASE).write_pdf()
+        except Exception as e:
+            self._send(500, 'PDF generation failed: %s' % e)
+            return
+        finally:
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except Exception:
+                pass
+        out_name = os.path.splitext(os.path.basename(target))[0] + '.pdf'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/pdf')
+        self.send_header('Content-Disposition', 'attachment; filename="%s"' % out_name)
+        self.send_header('Content-Length', str(len(pdf_bytes)))
+        self.end_headers()
+        self.wfile.write(pdf_bytes)
 
     def _log_changes(self, page, old_ver, new_ver, changes):
         if not changes:

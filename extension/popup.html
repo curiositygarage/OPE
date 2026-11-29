@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root{ color-scheme: light; }
+  body{ width:310px; margin:0; padding:12px; font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; color:#111827; }
+  h1{ font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:#1a4480; margin:0 0 10px; }
+  label{ display:block; font-weight:700; margin:9px 0 3px; font-size:11px; color:#374151; }
+  input[type=text]{ width:100%; box-sizing:border-box; padding:5px 7px; border:1px solid #d1d5db; border-radius:6px; font:11px/1.3 ui-monospace,Consolas,monospace; }
+  .row{ display:flex; gap:6px; margin-top:10px; }
+  button{ flex:1; padding:7px 8px; border:1px solid #1a4480; background:#1a4480; color:#fff; border-radius:7px; font-size:11.5px; font-weight:700; cursor:pointer; }
+  button.ghost{ background:#fff; color:#1a4480; }
+  button:disabled{ opacity:.45; cursor:default; }
+  .hint{ color:#6b7280; font-size:10.5px; margin-top:8px; }
+  .ok{ color:#047857; font-weight:700; }
+  .bad{ color:#b91c1c; font-weight:700; }
+  #state{ margin-top:10px; font-size:11px; min-height:15px; }
+</style>
+</head>
+<body>
+  <h1>✏️ On-Page Editor</h1>
+
+  <label for="drag">Draggable blocks (CSS selectors)</label>
+  <input id="drag" type="text" placeholder=".card, .panel, header">
+
+  <label for="edit">Editable text (CSS selectors)</label>
+  <input id="edit" type="text" placeholder="h1, .body, p">
+
+  <div class="row">
+    <button id="suggest" class="ghost" type="button">🔍 Suggest</button>
+    <button id="inject" type="button">✏️ Inject</button>
+  </div>
+  <div class="row">
+    <button id="remove" class="ghost" type="button">🧹 Remove</button>
+  </div>
+
+  <div class="hint">Suggest reads the page and proposes selectors — it never binds anything.
+  Save inside the page downloads the edited HTML (or POSTs to a local serve endpoint if one is running).</div>
+  <div id="state"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
