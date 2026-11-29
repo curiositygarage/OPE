@@ -21,11 +21,20 @@ on:
 
 jobs:
   regression:
-    runs-on: ubuntu-latest
+    # 3.9 is EOL and no longer installable on ubuntu-latest (26.04) — it stays in the
+    # matrix, pinned to the last image that ships it, so the compatibility claim stays tested
+    # instead of becoming a stale entry nobody notices.
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12", "3.13"]
+        include:
+          - python: "3.9"
+            os: ubuntu-22.04
+          - python: "3.12"
+            os: ubuntu-latest
+          - python: "3.13"
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
