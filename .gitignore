@@ -23,3 +23,5 @@ Thumbs.db
 # v1.2 test artifacts
 saved-ope-output.html
 node_modules/
+
+tests/shots/
