@@ -25,3 +25,7 @@ saved-ope-output.html
 node_modules/
 
 tests/shots/
+
+# CI npm artifacts (engine-browser job runs npm init/install at repo root)
+package.json
+package-lock.json

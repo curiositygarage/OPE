@@ -40,19 +40,27 @@ async function launch() {
   catch (e) { return chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); }
 }
 
-function buildPageHtml() {
+function buildPageHtml(configOverride) {
   const fixture = fs.readFileSync(path.join(__dirname, 'fixture-page.html'), 'utf8');
   const engine = fs.readFileSync(path.join(ROOT, 'ope.js'), 'utf8');
-  return fixture.replace('<script src="ope.js"></script>', '<script>' + engine + '</script>');
+  let html = fixture.replace('<script src="ope.js"></script>', '<script>' + engine + '</script>');
+  if (configOverride) {
+    // swap the OPE_CONFIG object: mm-unit pages (the print-exact form contract)
+    html = html.replace(
+      /window\.OPE_CONFIG = \{[\s\S]*?\};/,
+      'window.OPE_CONFIG = ' + JSON.stringify(configOverride) + ';'
+    );
+  }
+  return html;
 }
 
-async function openPage(browser, viewport) {
+async function openPage(browser, viewport, configOverride) {
   const page = await browser.newPage({ viewport });
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vh-'));
   const f = path.join(tmp, 'page.html');
-  fs.writeFileSync(f, buildPageHtml());
+  fs.writeFileSync(f, buildPageHtml(configOverride));
   await page.goto('file://' + f);
   await page.waitForTimeout(250);
   return { page, errs };
@@ -235,27 +243,80 @@ const RED = '\x1b[31m', GREEN = '\x1b[32m', RESET = '\x1b[0m';
       return { ok: eBad && eOk && tBad && aOk && uBad, detail: `email bad/ok, tel bad, amount ok, url bad` };
     });
 
-    // 10. save/download strip contract (self-describing nodes, no runtime state)
-    r.saveContract = await page.evaluate(() => {
-      if (!document.querySelector('[data-ope-node="image"]')) {
-        // the contract needs both node kinds present
-      }
-      const clone = document.documentElement.cloneNode(true);
-      Array.prototype.forEach.call(clone.querySelectorAll('script'), n => n.parentNode && n.parentNode.removeChild(n));
-      Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-handle],.ope-field-badge'), n => n.parentNode && n.parentNode.removeChild(n));
-      Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-node]'), n => { n.classList.remove('ope-selected','ope-field-ok','ope-field-bad'); n.removeAttribute('contenteditable'); });
-      Array.prototype.forEach.call(clone.querySelectorAll('.ope-text-inner[contenteditable]'), n => n.removeAttribute('contenteditable'));
-      let ceLeft = 0;
-      Array.prototype.forEach.call(clone.querySelectorAll('*'), n => { if (n.getAttribute && n.getAttribute('contenteditable') !== null) ceLeft++; });
-      const ok = clone.querySelectorAll('[data-ope-node="text"]').length > 0 && ceLeft === 0 &&
-                 clone.querySelectorAll('[data-ope-handle]').length === 0;
-      return { ok, detail: `textNodes=${clone.querySelectorAll('[data-ope-node="text"]').length} ceLeft=${ceLeft} handles=${clone.querySelectorAll('[data-ope-handle]').length}` };
-    });
+    // 10. save/download strip contract — drive the REAL save path (file:// falls back to
+    // downloadHtml) and assert on the produced HTML + that the LIVE editor survives the save.
+    r.saveContract = await (async () => {
+      try {
+        if (!document.querySelector('[data-ope-node="text"]')) document.getElementById('ope-box').click();
+      } catch (e) {}
+      const dlPromise = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+      await page.evaluate(() => { document.getElementById('ope-save').click(); });
+      const dl = await dlPromise;
+      if (!dl) return { ok: false, detail: 'no download produced by real save path' };
+      const savedPath = await dl.path();
+      let html = fs.readFileSync(savedPath, 'utf8');
+      // The harness inlines the engine as a <script> (file:// needs it); the engine's own
+      // source text contains the literal strings we assert against, so strip script
+      // content before checking what the strip paths actually baked into the page body.
+      html = html.replace(/<script[\s\S]*?<\/script>/gi, '');
+      const baked = (pat) => new RegExp(pat).test(html);
+      const ok =
+        baked('data-ope-node="image"') && baked('data-ope-node="text"') && // nodes persist
+        !baked('id="ope-fmtbar"') && !baked('id="ope-ftype"') &&           // floating UI not baked
+        !baked('id="ope-img-file"') && !baked('data-ope-handle') &&        // runtime bits not baked
+        !baked('contenteditable="true"') && !baked('ope-selected');
+      // live editor must survive the save: handle still present and re-pins on selection
+      const liveOk = await page.evaluate(() => {
+        const h = document.querySelector('[data-ope-handle]');
+        if (!h) return false;
+        const img = document.querySelector('img[data-ope-node="image"]');
+        img.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: img.getBoundingClientRect().x + 4, clientY: img.getBoundingClientRect().y + 4 }));
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        return getComputedStyle(h).display === 'block';
+      });
+      return { ok: ok && liveOk, detail: `stripped=${ok} liveEditorAlive=${liveOk} bytes=${html.length}` };
+    })();
 
     // 11. no console/page errors
     r.noErrors = { ok: errs.length === 0, detail: errs.join(' | ') || 'none' };
 
     all[tag] = r;
+    try { await page.close(); } catch (e) {}
+  }
+
+  // 9b. millimetre-unit page: new nodes + rules must stay in mm (never rewrite to px)
+  {
+    const mmCfg = { page: 'index.html', draggable: ['.cm-block'], editable: ['h1'],
+                    units: 'mm', mmAnchor: '#sheet', mmWidth: 148,
+                    startIn: 'edit', downloadOnSaveFail: true };
+    const { page } = await openPage(browser, { width: 1280, height: 900 }, mmCfg);
+    const r = {};
+    r.mmRuleKeepsMm = await page.evaluate(async () => {
+      document.getElementById('ope-line').click();
+      document.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 400, clientY: 400 }));
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 560, clientY: 400 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      await new Promise(res => setTimeout(res, 60));
+      const rule = document.querySelector('[data-ope-rule]');
+      const leftIsMm = /mm$/.test(rule.style.left);
+      const rb = rule.getBoundingClientRect();
+      rule.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: rb.x + rb.width / 2, clientY: rb.y }));
+      document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: rb.x + rb.width / 2 + 40, clientY: rb.y + 20 }));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      await new Promise(res => setTimeout(res, 40));
+      return { ok: leftIsMm && /mm$/.test(rule.style.left) && /mm$/.test(rule.style.width), detail: `left=${rule.style.left} w=${rule.style.width}` };
+    });
+    r.mmNewNodesAreMm = await page.evaluate(async () => {
+      document.getElementById('ope-box').click();
+      const box = document.querySelector('[data-ope-node="text"]');
+      const ok = /mm$/.test(box.style.left) && /mm$/.test(box.style.width);
+      return { ok, detail: `left=${box.style.left} w=${box.style.width}` };
+    });
+    for (const [name, res] of Object.entries(r)) {
+      const mark = res.ok ? GREEN + 'PASS' + RESET : RED + 'FAIL' + RESET;
+      console.log(`[mm-page] ${name}: ${mark} ${res.detail || ''}`);
+      if (!res.ok) all['mm-page'] = Object.assign(all['mm-page'] || {}, { [name]: res });
+    }
     try { await page.close(); } catch (e) {}
   }
 
