@@ -49,7 +49,7 @@ process.on('unhandledRejection', (e) => {
   const need = ['ope-img', 'ope-box'];
   results.buttonsOk = need.every(id => results.buttons.includes(id));
 
-  // add image + text box
+  // add image + text box; assert the body-level handle appears on selection
   results.add = await page.evaluate(async () => {
     const uri = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
     const dt = new DataTransfer();
@@ -57,11 +57,12 @@ process.on('unhandledRejection', (e) => {
     const inp = document.getElementById('ope-img-file');
     inp.files = dt.files; inp.dispatchEvent(new Event('change'));
     await new Promise(r => setTimeout(r, 200));
+    const handleAfterImg = !!document.querySelector('[data-ope-handle]');
     document.getElementById('ope-box').click();
     const img = document.querySelector('img[data-ope-node="image"]');
     const box = document.querySelector('[data-ope-node="text"]');
-    return { img: !!img, imgHandle: !!(img && img.querySelector('[data-ope-handle]')),
-             box: !!box, boxHandle: !!(box && box.querySelector('[data-ope-handle]')) };
+    return { img: !!img, handleAfterImg, box: !!box,
+             boxEditable: !!(box && box.querySelector('.ope-text-inner[contenteditable="true"]')) };
   });
 
   // formatting
@@ -88,7 +89,7 @@ process.on('unhandledRejection', (e) => {
     return { eBad, eOk, tBad, aOk, uBad };
   });
 
-  // drag + resize
+  // drag the image, then resize via the body-level handle
   const bb = await page.locator('img[data-ope-node="image"]').boundingBox();
   await page.mouse.move(bb.x + 8, bb.y + 8); await page.mouse.down();
   await page.mouse.move(bb.x + 68, bb.y + 48, { steps: 5 }); await page.mouse.up();
@@ -97,26 +98,88 @@ process.on('unhandledRejection', (e) => {
     return { left: parseInt(img.style.left, 10), top: parseInt(img.style.top, 10) };
   });
   results.resize = await page.evaluate(async () => {
+    // select the image so the body-level handle pins to it
     const img = document.querySelector('img[data-ope-node="image"]');
-    img.classList.add('ope-selected');
-    const h = img.querySelector('[data-ope-handle]'); const hr = h.getBoundingClientRect();
+    img.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: img.getBoundingClientRect().x + 4, clientY: img.getBoundingClientRect().y + 4 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 30));
+    const h = document.querySelector('[data-ope-handle]');
+    if (!h) return { grew: false, noHandle: true };
+    const hr = h.getBoundingClientRect();
     const w0 = parseInt(img.style.width, 10);
     const fire = (t, x, y) => h.dispatchEvent(new MouseEvent(t, { bubbles: true, clientX: x, clientY: y }));
-    fire('mousedown', hr.x + 3, hr.y + 3);
-    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: hr.x + 103, clientY: hr.y + 3 }));
+    fire('mousedown', hr.x + 7, hr.y + 7);
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: hr.x + 107, clientY: hr.y + 7 }));
     document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     await new Promise(r => setTimeout(r, 40));
     return { grew: parseInt(img.style.width, 10) > w0 };
+  });
+
+  // text box drag (was broken: contenteditable blocked drag)
+  results.textboxDrag = await page.evaluate(async () => {
+    const box = document.querySelector('[data-ope-node="text"]');
+    const r = box.getBoundingClientRect();
+    const l0 = box.style.left;
+    const fire = (t, x, y) => box.dispatchEvent(new MouseEvent(t, { bubbles: true, clientX: x, clientY: y }));
+    box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.x + 6, clientY: r.y + 6 }));
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: r.x + 6 + 70, clientY: r.y + 6 + 40 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 30));
+    return { moved: box.style.left !== l0 };
+  });
+
+  // mode exclusivity: line then drag must release line
+  results.modeExclusive = await page.evaluate(async () => {
+    document.getElementById('ope-line').click();
+    const lineOn = document.body.classList.contains('ope-drawing');
+    document.getElementById('ope-drag').click();
+    const stillLine = document.body.classList.contains('ope-drawing');
+    const nowDrag = document.body.classList.contains('ope-dragging');
+    document.getElementById('ope-drag').click(); // off
+    return { lineOn, stillLine, nowDrag, released: lineOn && !stillLine && nowDrag };
+  });
+
+  // draw a rule, then move it (was broken: 1px hit area / stuck mode)
+  await page.evaluate(() => document.getElementById('ope-line').click());
+  await page.mouse.move(300, 360); await page.mouse.down(); await page.mouse.move(520, 360, { steps: 5 }); await page.mouse.up();
+  await page.waitForTimeout(80);
+  results.rule = await page.evaluate(() => {
+    const r = document.querySelector('[data-ope-rule]');
+    if (!r) return { exists: false, moved: false, modeReleasedAfterDraw: !document.body.classList.contains('ope-drawing') };
+    const rb = r.getBoundingClientRect();
+    const l0 = r.style.left;
+    r.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: rb.x + rb.width / 2, clientY: rb.y }));
+    document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: rb.x + rb.width / 2 + 60, clientY: rb.y + 40 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    return { exists: true, moved: r.style.left !== l0, modeReleasedAfterDraw: !document.body.classList.contains('ope-drawing') };
+  });
+
+  // delete the text box with the Delete key
+  results.textboxDelete = await page.evaluate(async () => {
+    const box = document.querySelector('[data-ope-node="text"]');
+    if (!box) return { ok: false };
+    const r = box.getBoundingClientRect();
+    box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: r.x + 4, clientY: r.y + 4 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    document.body.focus();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    await new Promise(r => setTimeout(r, 30));
+    return { ok: !document.querySelector('[data-ope-node="text"]') };
   });
 
   // saved markup contract — check the serialized DOM EXCLUDING the inlined engine <script>
   // (the engine source itself contains the literal strings 'data-ope-handle' / contenteditable,
   //  so a regex over the whole outerHTML gives false positives; strip the script first).
   results.saveContract = await page.evaluate(() => {
+    // ensure a text node exists for the contract check (the delete test removed the earlier one)
+    if (!document.querySelector('[data-ope-node="text"]')) {
+      document.getElementById('ope-box').click();
+    }
     const clone = document.documentElement.cloneNode(true);
     Array.prototype.forEach.call(clone.querySelectorAll('script'), n => n.parentNode && n.parentNode.removeChild(n));
     Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-handle],.ope-field-badge'), n => n.parentNode && n.parentNode.removeChild(n));
     Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-node]'), n => { n.classList.remove('ope-selected','ope-field-ok','ope-field-bad'); n.removeAttribute('contenteditable'); });
+    Array.prototype.forEach.call(clone.querySelectorAll('.ope-text-inner[contenteditable]'), n => n.removeAttribute('contenteditable'));
     let ceLeft = 0;
     Array.prototype.forEach.call(clone.querySelectorAll('*'), n => { if (n.getAttribute && n.getAttribute('contenteditable') !== null) ceLeft++; });
     return {
@@ -131,10 +194,14 @@ process.on('unhandledRejection', (e) => {
 
   const pass =
     results.buttonsOk &&
-    results.add.img && results.add.imgHandle && results.add.box && results.add.boxHandle &&
+    results.add.img && results.add.handleAfterImg && results.add.box && results.add.boxEditable &&
     results.format.bolded && /Georgia/.test(results.format.font) &&
     results.validation.eBad && results.validation.eOk && results.validation.tBad && results.validation.aOk && results.validation.uBad &&
     results.resize.grew &&
+    results.textboxDrag.moved &&
+    results.modeExclusive.released &&
+    results.rule.exists && results.rule.moved && results.rule.modeReleasedAfterDraw &&
+    results.textboxDelete.ok &&
     results.saveContract.hasImage && results.saveContract.hasText && results.saveContract.noHandle && results.saveContract.noCE &&
     results.pageErrors.length === 0;
 
