@@ -410,7 +410,7 @@
   function strippedClone() {
     var clone = document.documentElement.cloneNode(true);
     var q = function (s, fn) { Array.prototype.forEach.call(clone.querySelectorAll(s), fn); };
-    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file', function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file, .ope-guide', function (n) { n.parentNode && n.parentNode.removeChild(n); });
     q('[data-ope-id]', function (n) { n.removeAttribute('data-ope-id'); });
     q('[data-ope-ce]', function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-ce'); });
     q('.ope-text-inner[contenteditable]', function (n) { n.removeAttribute('contenteditable'); });
@@ -767,10 +767,8 @@
 
   // ---------------- download (file:// safe) ----------------
   function downloadHtml() {
-    // Same shared strip as doSave/doPDF (strippedClone) plus the transient .ope-guide
-    // rule-preview line, which only exists mid-draw.
+    // Same shared strip as doSave/doPDF (strippedClone handles the .ope-guide too).
     var clone = strippedClone();
-    Array.prototype.forEach.call(clone.querySelectorAll('.ope-guide'), function (n) { n.parentNode && n.parentNode.removeChild(n); });
     var blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
