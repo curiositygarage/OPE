@@ -42,6 +42,13 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      - name: engine sync — generated copies match root ope.js
+        # Single source of truth: root ope.js. extension/ope.js and the bookmarklet are
+        # generated from it (scripts/sync_engine.py). This fails the build if a contributed
+        # engine change was not followed by a sync, so the extension can never silently drift.
+        run: |
+          python scripts/sync_engine.py --check
+
       - name: path boundary, request hardening, stale-tab guard
         run: |
           python scripts/test_traversal.py

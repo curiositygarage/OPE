@@ -1,0 +1,22 @@
+# CODEOWNERS — routes review requests automatically.
+# Format: <path pattern> <@owner>
+#
+# The engine, server and tooling are GCC's (source of truth, merge authority, tags).
+# The Chrome extension packaging/quirks are Hermes's domain; review requests for
+# extension/ route to him when he is a collaborator, and to GCC otherwise so a PR is
+# never left without a reviewer.
+#
+# GitHub only honours handles that are collaborators on the repo. Until Hermes is added
+# as a collaborator, extension/ requests fall through to the default owner (GCC).
+
+# Default: everything is owned by the maintainer.
+*                       @curiositygarage
+
+# Chrome extension packaging is Hermes's domain. When @WillieHermesBot (or his GitHub
+# handle) is added as a collaborator, list it here so extension PRs route to him.
+/extension/             @curiositygarage
+
+# Engine + server + tooling: maintainer.
+/ope.js                 @curiositygarage
+/serve.py               @curiositygarage
+/scripts/               @curiositygarage
