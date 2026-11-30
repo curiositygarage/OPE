@@ -19,3 +19,7 @@ changes.md
 .DS_Store
 Thumbs.db
 *.swp
+
+# v1.2 test artifacts
+saved-ope-output.html
+node_modules/

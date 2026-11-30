@@ -108,3 +108,21 @@ jobs:
         run: pip install weasyprint pikepdf pymupdf
       - name: AcroForm overlay selftest
         run: python tools/acroform_overlay.py --selftest
+
+  engine-browser:
+    # Proves the v1.2 engine features actually behave in a real browser: Add Image (drag+resize),
+    # Add Text Box (bold/font via execCommand), and per-field validation states. CI static gates
+    # cannot cover drag/resize/format — this drives headless Chromium. Opt-in job (heavy: browser).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: install playwright + chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i -D playwright@1.48.0 >/dev/null 2>&1
+          npx playwright install --with-deps chromium
+      - name: browser behaviour gate
+        run: node tests/browser-test.js

@@ -30,6 +30,33 @@ four are new, and three behaviours changed:
 | 📏 **Draw Line** | drag a rule anywhere (Shift = horizontal), resizable, deletable |
 | 📄 **PDF** | `serve.py` route `/pdf`, prints the page through headless Chrome |
 | ⬇ **Download HTML** | no server needed — `downloadOnSaveFail` hands back the edited file |
+| 🖼 **Add Image** (v1.2) | pick a local image (data-URI, <2 MB) → drag to place, drag the corner to resize (Shift = free ratio) |
+| 🔤 **Add Text Box** (v1.2) | insert a text box → type; floating bar sets **font family / size / bold / italic / underline** (execCommand → plain `<b>/<i>/<u>/<span>`) |
+
+## Images, text boxes, and validated fields (v1.2, 2026-11-30)
+
+Three new features. New nodes are **self-describing** in the saved markup (inline styles +
+`data-ope-*` attributes), so `doSave`'s `outerHTML` captures them and a reloaded page renders
+them with no engine-driven rebuild. The extension gets them automatically — root `ope.js` is the
+single source and `scripts/sync_engine.py` regenerates the extension copy + bookmarklet.
+
+- **Add Image** — `🖼 Add Image` opens a file picker, inserts a `position:absolute` `<img>` with
+  `data-ope-node="image"` as a **data-URI** (cap 2 MB; larger is refused with a message so the saved
+  HTML stays portable — no external asset to lose). Drag to place, corner-handle to resize.
+- **Add Text Box** — `🔤 Add Text Box` inserts a `data-ope-node="text"` box with an inner
+  `.ope-text-inner` (placeholder via CSS). A floating `#ope-fmtbar` styles the selection with
+  `document.execCommand` (`bold/italic/underline/fontName`) and per-run font-size spans. **Output is
+  plain portable HTML** that renders without the engine.
+- **Per-field validation** — any element with `data-ope-field="<type>"` is a field. Types: `text,
+  email, tel, number, date, url, postcode, none`. A type is **auto-suggested from the field name**
+  (`window.OPE.suggestType`), chosen via the chooser (double-click a field), or set with
+  `window.OPE.makeField(el, 'email')`. Validation fires on **input/blur**: `.ope-field-ok` (green ✓)
+  / `.ope-field-bad` (red ✗ + badge). **Per-field, not form-submit.** The typed value is what carries
+  into a saved page.
+
+**Editable-PDF forms are a separate post-process** — see `docs/FORMS-TO-PDF.md`
+(`tools/acroform_overlay.py`). The `/pdf` route flattens fields to text; the overlay re-creates them
+as AcroForm widgets. HTML validation is live-page only; the PDF field is fillable, not format-checked.
 
 Changed: drag writes **millimetres** and compensates ancestor `transform:scale`/CSS zoom
 (`dUnitScale`/`dEffScale`); arrow keys nudge 0.5 mm (Shift 0.1 mm); after a save you return to the

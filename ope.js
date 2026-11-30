@@ -389,6 +389,14 @@
     // Also strip transient edit attributes from the serialized DOM
     document.querySelectorAll('[data-ope-id]').forEach(function (el) { el.removeAttribute('data-ope-id'); });
     document.querySelectorAll('[data-ope-ce]').forEach(function (el) { el.removeAttribute('contenteditable'); el.removeAttribute('data-ope-ce'); });
+    // v1.2 nodes: strip runtime-only bits (handles, badges, selection, validation state),
+    // keep the node itself + its inline position/size/font + data-ope-node/field attrs.
+    document.querySelectorAll('[data-ope-handle], .ope-field-badge').forEach(function (el) { el.parentNode && el.parentNode.removeChild(el); });
+    document.querySelectorAll('[data-ope-node]').forEach(function (el) {
+      el.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad');
+      el.removeAttribute('contenteditable');
+    });
+    document.querySelectorAll('.ope-field-node').forEach(function (el) { el.classList.remove('ope-field-node'); });
     // Don't serialize transient edit-mode body classes (self-heals on load via
     // init() → setViewMode(true), but keep the saved file clean).
     document.body.classList.remove('ope-dragging', 'ope-texting', 'ope-view');
@@ -533,11 +541,15 @@
   var DUNIT = (CFG.units === 'mm') ? 'mm' : 'px';
   var MM_ANCHOR = CFG.mmAnchor || null;   // selector of the box that is MM_WIDTH wide
   var MM_WIDTH = CFG.mmWidth || 0;        // that box's true width in mm
-  var extraOn = null;                     // 'delete' | 'line'
+  var extraOn = null;                     // 'delete' | 'line' | 'text'
   var undoS = [];                         // delete undo stack
   var drawnN = 0;
   var elSel = null;                       // arrow-nudge target
-  var btnDel, btnLine, btnDl, readEl;
+  var btnDel, btnLine, btnDl, btnImg, btnBox, readEl, fileInput;
+  var nodeN = 0;                          // count of image/text nodes added this session
+
+  // Max image size accepted as a data-URI (Willie: keep the saved HTML portable, < 2 MB).
+  var MAX_IMG_BYTES = 2 * 1024 * 1024;
 
   function dAnchor() {
     return (MM_ANCHOR && document.querySelector(MM_ANCHOR)) || document.body;
@@ -585,7 +597,39 @@
     '#ope-editbar button.danger.active{background:#b91c1c;border-color:#ef4444}' +
     '#ope-editbar .ope-row{display:flex;gap:5px}' +
     '#ope-editbar .ope-row button{font-size:10.5px;padding:5px 4px;text-align:center}' +
-    '@media print{#ope-editbar,#ope-view-toggle,.ope-guide{display:none!important}}';
+    '.ope-img-node{position:absolute;z-index:5;max-width:none;cursor:move}' +
+    '.ope-img-node.ope-selected{outline:2px solid #2563eb;outline-offset:2px}' +
+    '.ope-node-handle{position:absolute;width:12px;height:12px;background:#2563eb;border:1px solid #fff;' +
+      'border-radius:2px;right:-6px;bottom:-6px;cursor:nwse-resize;z-index:6;display:none}' +
+    '.ope-img-node.ope-selected .ope-node-handle,.ope-text-node.ope-selected .ope-node-handle{display:block}' +
+    '.ope-text-node{position:absolute;z-index:5;min-width:40px;min-height:24px;padding:2px 4px;' +
+      'background:transparent;cursor:move;outline:1px dashed transparent}' +
+    '.ope-text-inner{min-height:20px;outline:none}' +
+    '.ope-text-inner:empty::before{content:attr(data-ope-placeholder);color:#9ca3af;pointer-events:none}' +
+    '.ope-text-node.ope-selected{outline:2px solid #059669;outline-offset:2px}' +
+    '.ope-text-node[contenteditable="true"]{cursor:text;outline:1px solid #059669;background:rgba(5,150,105,.04)}' +
+    '#ope-fmtbar{position:fixed;z-index:100001;display:none;gap:4px;align-items:center;' +
+      'background:#0b1e3d;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:5px 7px;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.4);font-family:Segoe UI,Helvetica,Arial,sans-serif}' +
+    '#ope-fmtbar button,#ope-fmtbar select{background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.2);' +
+      'border-radius:5px;padding:3px 6px;font-size:11px;cursor:pointer;font-family:inherit}' +
+    '#ope-fmtbar button.active{background:#059669}' +
+    '#ope-fmtbar .ope-fmt-sep{width:1px;height:18px;background:rgba(255,255,255,.2);margin:0 2px}' +
+    '.ope-field-node{position:relative}' +
+    '.ope-field-node.ope-field-ok{border-color:#059669!important;background:rgba(5,150,105,.06)!important}' +
+    '.ope-field-node.ope-field-bad{border-color:#dc2626!important;background:rgba(220,38,38,.06)!important}' +
+    '.ope-field-badge{position:absolute;right:-2px;top:-16px;font-size:9px;font-weight:700;padding:1px 4px;' +
+      'border-radius:3px;pointer-events:none;display:none;white-space:nowrap}' +
+    '.ope-field-node.ope-field-bad .ope-field-badge{display:block;background:#dc2626;color:#fff}' +
+    '.ope-field-node.ope-field-ok .ope-field-badge{display:block;background:#059669;color:#fff}' +
+    '#ope-ftype{position:fixed;z-index:100002;display:none;background:#0b1e3d;border:1px solid rgba(255,255,255,.25);' +
+      'border-radius:8px;padding:8px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:11px;color:#d6e0f5;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.4)}' +
+    '#ope-ftype select{margin-top:4px;width:100%;background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.2);' +
+      'border-radius:5px;padding:4px;font-size:11px}' +
+    '@media print{#ope-editbar,#ope-view-toggle,.ope-guide,#ope-fmtbar,#ope-ftype,.ope-node-handle,.ope-field-badge{display:none!important}' +
+      '.ope-img-node,.ope-text-node{outline:none!important}' +
+      '.ope-img-node,.ope-text-node,.ope-field-node{outline:none!important;border:none!important}}';
   var xstyle = document.createElement('style');
   xstyle.id = 'ope-extras-style';
   xstyle.textContent = xcss;
@@ -604,6 +648,23 @@
     btnLine.textContent = '📏 Draw Rule';
     bar.insertBefore(btnLine, saveBtn);
 
+    btnImg = document.createElement('button');
+    btnImg.id = 'ope-img'; btnImg.type = 'button';
+    btnImg.textContent = '🖼 Add Image';
+    bar.insertBefore(btnImg, saveBtn);
+
+    btnBox = document.createElement('button');
+    btnBox.id = 'ope-box'; btnBox.type = 'button';
+    btnBox.textContent = '🔤 Add Text Box';
+    bar.insertBefore(btnBox, saveBtn);
+
+    // hidden file input for Add Image
+    fileInput = document.createElement('input');
+    fileInput.type = 'file'; fileInput.accept = 'image/*';
+    fileInput.style.display = 'none';
+    fileInput.id = 'ope-img-file';
+    document.body.appendChild(fileInput);
+
     readEl = document.createElement('div');
     readEl.className = 'ope-read';
     bar.insertBefore(readEl, saveBtn);
@@ -618,6 +679,9 @@
     btnDel.addEventListener('click', function () { setExtra(extraOn === 'delete' ? null : 'delete'); });
     btnLine.addEventListener('click', function () { setExtra(extraOn === 'line' ? null : 'line'); });
     btnDl.addEventListener('click', downloadHtml);
+    btnImg.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', onImagePicked);
+    btnBox.addEventListener('click', addTextBox);
 
   }
 
@@ -754,6 +818,12 @@
     Array.prototype.forEach.call(clone.querySelectorAll('[contenteditable],[data-ope-id]'), function (n) {
       n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-id');
     });
+    // v1.2: drop runtime-only handle/badge elements and validation state from the clone
+    Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-handle], .ope-field-badge'), function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-node]'), function (n) {
+      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad'); n.removeAttribute('contenteditable');
+    });
+    Array.prototype.forEach.call(clone.querySelectorAll('.ope-field-node'), function (n) { n.classList.remove('ope-field-node'); });
     Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
       b.classList.remove('ope-view', 'ope-dragging', 'ope-texting', 'ope-deleting', 'ope-drawing');
     });
@@ -770,10 +840,428 @@
     if (elSel && !extraOn) { var p = dPos(elSel); dRead(labelFor(elSel) + '  ' + p.left.toFixed(2) + ' , ' + p.top.toFixed(2)); }
   });
 
+  // ==========================================================================
+  // ========== v1.2 — Add Image · Add Text Box · per-field validation =========
+  // New nodes are SELF-DESCRIBING in the saved markup (inline styles +
+  // data-ope-* attrs), so doSave()'s outerHTML captures them and a reloaded
+  // page renders them correctly with no engine-driven reconstruction.
+  // ==========================================================================
+  var selNode = null;          // currently selected image/text node
+  var rzNode = null;           // corner-resize state for a node
+  var fmtBar = null;           // floating format bar (text box)
+  var ftypePanel = null;       // field-type chooser
+  var activeTextNode = null;   // text node being edited
+
+  // ---- selection + handles ----
+  function selectNode(node) {
+    if (selNode && selNode !== node) selNode.classList.remove('ope-selected');
+    selNode = node;
+    if (node) node.classList.add('ope-selected');
+    positionFmtBar();
+  }
+  function clearSelection() {
+    if (selNode) selNode.classList.remove('ope-selected');
+    selNode = null;
+    if (fmtBar) fmtBar.style.display = 'none';
+    if (ftypePanel) ftypePanel.style.display = 'none';
+  }
+
+  function makeHandle(node) {
+    var h = document.createElement('div');
+    h.className = 'ope-node-handle';
+    h.setAttribute('data-ope-handle', '1');
+    h.addEventListener('mousedown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var r = node.getBoundingClientRect();
+      rzNode = { el: node, x0: e.clientX, y0: e.clientY,
+                 w0: r.width / dEffScale(node), h0: r.height / dEffScale(node),
+                 isImg: node.getAttribute('data-ope-node') === 'image', ratio: r.width / (r.height || 1) };
+      selectNode(node);
+    });
+    node.appendChild(h);
+    return h;
+  }
+
+  // ---- Add Image ----
+  function onImagePicked() {
+    var file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMG_BYTES) {
+      setStatus('Image is ' + Math.round(file.size / 1024) + ' KB — keep it under 2 MB so the saved HTML stays portable', false);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      addImageNode(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function addImageNode(dataUri) {
+    var img = document.createElement('img');
+    img.setAttribute('data-ope-node', 'image');
+    img.className = 'ope-img-node';
+    img.src = dataUri;
+    img.alt = 'added image';
+    // place near viewport centre, in the anchor's coordinate space
+    var a = dAnchor(), ar = a.getBoundingClientRect();
+    img.style.position = 'absolute';
+    img.style.left = Math.round(window.scrollX + window.innerWidth / 2 - 120) + 'px';
+    img.style.top = Math.round(window.scrollY + window.innerHeight / 2 - 80) + 'px';
+    img.style.width = '240px';
+    img.style.height = 'auto';
+    img.style.zIndex = '5';
+    // wait for natural size to set an initial height so resize has a base
+    img.onload = function () { if (!img.style.height || img.style.height === 'auto') img.style.height = img.naturalHeight ? Math.round(img.naturalWidth ? img.naturalHeight * (parseFloat(img.style.width) / img.naturalWidth) : 0) + 'px' : ''; };
+    makeHandle(img);
+    document.body.appendChild(img);
+    changes.push({ type: 'add', id: 'img-' + (++nodeN), label: 'image added', before: '-', after: 'image @ ' + img.style.left + ',' + img.style.top });
+    selectNode(img);
+    setStatus('Image added — drag to place, drag the blue corner to resize, 💾 Save', true);
+  }
+
+  // ---- Add Text Box (rich text via execCommand -> plain portable HTML) ----
+  function addTextBox() {
+    var box = document.createElement('div');
+    box.setAttribute('data-ope-node', 'text');
+    box.className = 'ope-text-node';
+    box.style.position = 'absolute';
+    box.style.left = Math.round(window.scrollX + window.innerWidth / 2 - 140) + 'px';
+    box.style.top = Math.round(window.scrollY + window.innerHeight / 2 - 20) + 'px';
+    box.style.width = '280px';
+    box.style.minHeight = '40px';
+    box.style.fontFamily = 'Arial, Helvetica, sans-serif';
+    box.style.fontSize = '14px';
+    box.style.lineHeight = '1.4';
+    box.style.color = '#111';
+    box.style.zIndex = '5';
+    // inner editable span carries the text/formatting; the handle is a sibling so it never
+    // gets wiped by text edits and never pollutes the copied text.
+    var inner = document.createElement('div');
+    inner.className = 'ope-text-inner';
+    inner.setAttribute('data-ope-placeholder', 'Type here…');
+    box.appendChild(inner);
+    document.body.appendChild(box);
+    makeHandle(box);
+    changes.push({ type: 'add', id: 'text-' + (++nodeN), label: 'text box added', before: '-', after: 'text @ ' + box.style.left + ',' + box.style.top });
+    enterTextEdit(box);
+    setStatus('Text box added — click into it to type; use the format bar to style it, 💾 Save', true);
+  }
+
+  function textInner(box) { return box && box.querySelector ? box.querySelector('.ope-text-inner') : box; }
+
+  function enterTextEdit(box) {
+    if (!box) return;
+    var inner = textInner(box);
+    box.setAttribute('data-ope-ce', '1');
+    box.setAttribute('contenteditable', 'true');
+    activeTextNode = box;
+    (inner || box).focus();
+    positionFmtBar();
+    if (fmtBar) fmtBar.style.display = 'flex';
+  }
+  function leaveTextEdit(box) {
+    if (!box) return;
+    box.removeAttribute('contenteditable');
+    box.removeAttribute('data-ope-ce');
+    if (activeTextNode === box) activeTextNode = null;
+    if (fmtBar) fmtBar.style.display = 'none';
+  }
+
+  // ---- floating format bar ----
+  function buildFmtBar() {
+    fmtBar = document.createElement('div');
+    fmtBar.id = 'ope-fmtbar';
+    var fonts = ['Arial, Helvetica, sans-serif', 'Georgia, serif', 'Times New Roman, serif',
+                 'Verdana, sans-serif', 'Courier New, monospace', 'system-ui, sans-serif'];
+    var opts = fonts.map(function (f) { return '<option value="' + f + '">' + f.split(',')[0] + '</option>'; }).join('');
+    var sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32];
+    var sopt = sizes.map(function (s) { return '<option value="' + s + '"' + (s === 14 ? ' selected' : '') + '>' + s + 'px</option>'; }).join('');
+    fmtBar.innerHTML =
+      '<button type="button" data-cmd="bold" title="Bold"><b>B</b></button>' +
+      '<button type="button" data-cmd="italic" title="Italic"><i>I</i></button>' +
+      '<button type="button" data-cmd="underline" title="Underline"><u>U</u></button>' +
+      '<span class="ope-fmt-sep"></span>' +
+      '<select id="ope-fmt-font" title="Font family">' + opts + '</select>' +
+      '<select id="ope-fmt-size" title="Font size">' + sopt + '</select>';
+    document.body.appendChild(fmtBar);
+
+    fmtBar.querySelectorAll('button[data-cmd]').forEach(function (b) {
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep selection
+      b.addEventListener('click', function () {
+        if (!activeTextNode) return;
+        try { document.execCommand(b.getAttribute('data-cmd'), false, null); } catch (err) {}
+        b.classList.toggle('active');
+        activeTextNode.focus();
+      });
+    });
+    var fsel = fmtBar.querySelector('#ope-fmt-font');
+    fsel.addEventListener('change', function () {
+      if (!activeTextNode) return;
+      // fontName applies to the selection; also set on the box so new typing inherits
+      activeTextNode.style.fontFamily = fsel.value;
+      try { document.execCommand('fontName', false, fsel.value); } catch (err) {}
+      activeTextNode.focus();
+    });
+    var ssel = fmtBar.querySelector('#ope-fmt-size');
+    ssel.addEventListener('change', function () {
+      if (!activeTextNode) return;
+      activeTextNode.style.fontSize = ssel.value + 'px';
+      // execCommand fontSize uses 1-7; map px->sizes is lossy, so wrap selection in a span
+      try {
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount && !sel.isCollapsed) {
+          document.execCommand('fontSize', false, '7');
+          activeTextNode.querySelectorAll('font[size="7"]').forEach(function (f) {
+            var sp = document.createElement('span'); sp.style.fontSize = ssel.value + 'px';
+            while (f.firstChild) sp.appendChild(f.firstChild);
+            f.replaceWith(sp);
+          });
+        }
+      } catch (err) {}
+      activeTextNode.focus();
+    });
+  }
+  function positionFmtBar() {
+    if (!fmtBar || !activeTextNode) return;
+    var r = activeTextNode.getBoundingClientRect();
+    fmtBar.style.left = Math.max(8, r.left) + 'px';
+    fmtBar.style.top = Math.max(8, r.top - 40) + 'px';
+  }
+
+  // ---- corner resize (images aspect-locked by default, Shift = free; text free) ----
+  document.addEventListener('mousemove', function (e) {
+    if (!rzNode) return;
+    var sf = dEffScale(rzNode.el);
+    var dw = (e.clientX - rzNode.x0) / sf;
+    var dh = (e.clientY - rzNode.y0) / sf;
+    var w = Math.max(20, rzNode.w0 + dw);
+    if (rzNode.isImg && !e.shiftKey) {
+      w = Math.max(20, w);
+      rzNode.el.style.width = Math.round(w) + 'px';
+      rzNode.el.style.height = 'auto'; // aspect ratio preserved by width for <img>
+    } else {
+      var h = Math.max(16, rzNode.h0 + dh);
+      rzNode.el.style.width = Math.round(w) + 'px';
+      rzNode.el.style.height = Math.round(h) + 'px';
+    }
+    dRead('size ' + Math.round(w) + ' × ' + Math.round(rzNode.el.getBoundingClientRect().height));
+    if (activeTextNode) positionFmtBar();
+  });
+  document.addEventListener('mouseup', function () {
+    if (rzNode) {
+      rzNode.el.style.width = Math.round(rzNode.el.getBoundingClientRect().width / dEffScale(rzNode.el)) + 'px';
+      setStatus('Resized — 💾 Save to write it', true);
+      rzNode = null;
+    }
+  });
+
+  // ---- node drag (images/text boxes: always draggable, no Drag mode needed) ----
+  var nodeDrag = null;
+  document.addEventListener('mousedown', function (e) {
+    if (e.target.closest && e.target.closest('#ope-editbar,#ope-fmtbar,#ope-ftype')) return;
+    if (e.target.closest && e.target.closest('[data-ope-handle]')) return; // resize handle handles itself
+    var node = e.target.closest ? e.target.closest('[data-ope-node]') : null;
+    if (!node) {
+      if (selNode && !(e.target.closest && e.target.closest('[data-ope-node]'))) {
+        if (activeTextNode && activeTextNode !== e.target && !activeTextNode.contains(e.target)) leaveTextEdit(activeTextNode);
+        clearSelection();
+      }
+      return;
+    }
+    // don't start a drag when the user is selecting text inside a contenteditable node
+    if (node.isContentEditable && window.getSelection && !window.getSelection().isCollapsed) {
+      selectNode(node);
+      return;
+    }
+    selectNode(node);
+    if (node.getAttribute('data-ope-node') === 'text' && node.isContentEditable) return;
+    var cs = getComputedStyle(node);
+    nodeDrag = { el: node, x0: e.clientX, y0: e.clientY,
+                 l0: parseFloat(node.style.left) || node.offsetLeft || 0,
+                 t0: parseFloat(node.style.top) || node.offsetTop || 0,
+                 wasStatic: cs.position === 'static' };
+    if (nodeDrag.wasStatic) { node.style.position = 'absolute'; }
+    e.preventDefault();
+  }, true);
+  document.addEventListener('mousemove', function (e) {
+    if (!nodeDrag) return;
+    var sf = dEffScale(nodeDrag.el);
+    var nx = nodeDrag.l0 + (e.clientX - nodeDrag.x0) / sf;
+    var ny = nodeDrag.t0 + (e.clientY - nodeDrag.y0) / sf;
+    nodeDrag.el.style.left = Math.round(nx) + 'px';
+    nodeDrag.el.style.top = Math.round(ny) + 'px';
+    dRead('at ' + Math.round(nx) + ',' + Math.round(ny));
+    if (activeTextNode) positionFmtBar();
+  });
+  document.addEventListener('mouseup', function () {
+    if (nodeDrag) {
+      setStatus('Moved — 💾 Save to write it', true);
+      nodeDrag = null;
+    }
+  });
+
+  // ---- node selection on click (field type chooser via double-click below) ----
+  document.addEventListener('mousedown', function (e) {
+    if (e.target.closest && e.target.closest('#ope-editbar,#ope-fmtbar,#ope-ftype')) return;
+    var node = e.target.closest ? e.target.closest('[data-ope-node]') : null;
+    if (node) selectNode(node);
+  }, true);
+
+  // double-click a text node to edit it; click a field node to open the type chooser
+  document.addEventListener('dblclick', function (e) {
+    var node = e.target.closest ? e.target.closest('[data-ope-node="text"]') : null;
+    if (node) { enterTextEdit(node); e.preventDefault(); return; }
+    var field = e.target.closest ? e.target.closest('[data-ope-field]') : null;
+    if (field) { openFieldType(field); e.preventDefault(); }
+  }, true);
+
+  // ==========================================================================
+  // ============ per-field validation (v1.2.0) ===============================
+  // A field is any element carrying data-ope-field="<type>". Type is chosen
+  // by the human/agent (chooser) and auto-suggested from the name/label. The
+  // value is validated on input/blur; visual state + badge. This is a LIVE-PAGE
+  // feature — the value is what carries into a saved page / flat PDF.
+  // ==========================================================================
+  var VALIDATORS = {
+    text:     function (v) { return v.length > 0; },
+    email:    function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); },
+    tel:      function (v) { var d = v.replace(/[^\d]/g, ''); return d.length >= 7 && d.length <= 15; },
+    number:   function (v) { return /^-?\d+(\.\d+)?$/.test(v.replace(/,/g, '')); },
+    date:     function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v); },
+    url:      function (v) { return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(v); },
+    postcode: function (v) { return /^[A-Za-z0-9 -]{3,10}$/.test(v); },
+    none:     function () { return true; }
+  };
+  var TYPE_LABELS = {
+    text: 'Text', email: 'Email', tel: 'Phone / Tel', number: 'Number',
+    date: 'Date', url: 'URL', postcode: 'Postcode / ZIP', none: 'No validation'
+  };
+  // auto-suggest a field type from its name/label/placeholder text
+  var SUGGEST = [
+    ['email',    /e-?mail/i],
+    ['tel',      /phone|tel|mobile|contact\s*(no|num|number)?/i],
+    ['number',   /amount|price|total|qty|quantity|count|number|salary|fee|cost/i],
+    ['date',     /date|dob|birth|expiry|expire|issued/i],
+    ['url',      /url|website|web ?site|link|homepage/i],
+    ['postcode', /post ?code|postal|zip\b|zip ?code/i]
+  ];
+  function suggestType(text) {
+    if (!text) return 'text';
+    for (var i = 0; i < SUGGEST.length; i++) { if (SUGGEST[i][1].test(text)) return SUGGEST[i][0]; }
+    return 'text';
+  }
+
+  function fieldValue(el) {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return el.value || '';
+    return (el.textContent || '').trim();
+  }
+  function validateField(el) {
+    var type = el.getAttribute('data-ope-field') || 'text';
+    if (type === 'none') { el.classList.remove('ope-field-ok', 'ope-field-bad'); return true; }
+    var v = fieldValue(el);
+    if (v === '') { el.classList.remove('ope-field-ok', 'ope-field-bad'); return true; } // empty = neutral
+    var ok = (VALIDATORS[type] || VALIDATORS.text)(v);
+    el.classList.toggle('ope-field-ok', ok);
+    el.classList.toggle('ope-field-bad', !ok);
+    var badge = el.querySelector ? el.querySelector('.ope-field-badge') : null;
+    if (badge) badge.textContent = ok ? '✓ ' + (TYPE_LABELS[type] || type) : '✗ invalid ' + (TYPE_LABELS[type] || type);
+    return ok;
+  }
+  // validate on input + blur for every field, now and as nodes are added
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-ope-field') != null) validateField(e.target);
+  }, true);
+  document.addEventListener('blur', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-ope-field') != null) validateField(e.target);
+  }, true);
+
+  // ---- field-type chooser ----
+  function buildFieldTypePanel() {
+    ftypePanel = document.createElement('div');
+    ftypePanel.id = 'ope-ftype';
+    var opts = Object.keys(TYPE_LABELS).map(function (k) {
+      return '<option value="' + k + '">' + TYPE_LABELS[k] + '</option>';
+    }).join('');
+    ftypePanel.innerHTML = '<div>Field type</div><select id="ope-ftype-sel">' + opts + '</select>';
+    document.body.appendChild(ftypePanel);
+    ftypePanel.querySelector('#ope-ftype-sel').addEventListener('change', function () {
+      if (!ftypeTarget) return;
+      ftypeTarget.setAttribute('data-ope-field', this.value);
+      validateField(ftypeTarget);
+      setStatus('Field type: ' + TYPE_LABELS[this.value], true);
+    });
+  }
+  var ftypeTarget = null;
+  function openFieldType(el) {
+    ftypeTarget = el;
+    if (!ftypePanel) return;
+    var cur = el.getAttribute('data-ope-field') || suggestType(fieldValue(el) || el.textContent);
+    ftypePanel.querySelector('#ope-ftype-sel').value = cur;
+    var r = el.getBoundingClientRect();
+    ftypePanel.style.left = Math.max(8, r.left) + 'px';
+    ftypePanel.style.top = Math.min(window.innerHeight - 80, r.bottom + 4) + 'px';
+    ftypePanel.style.display = 'block';
+  }
+
+  // ---- make an existing element a FIELD (text box -> validated field) ----
+  // Called via the toolbar-adjacent flow; also exports a public hook so a page
+  // author can mark nodes: window.OPE.makeField(el, 'email').
+  function makeField(el, type) {
+    if (!el) return;
+    el.setAttribute('data-ope-field', type || suggestType(fieldValue(el) || el.textContent));
+    if (!el.querySelector('.ope-field-badge')) {
+      var b = document.createElement('span'); b.className = 'ope-field-badge'; el.appendChild(b);
+    }
+    el.classList.add('ope-field-node');
+    el.setAttribute('data-ope-fid', el.getAttribute('data-ope-fid') || ('f' + (++nodeN)));
+    validateField(el);
+  }
+
+  // bootstrap any fields already in the page (saved form re-opened in the engine)
+  function initFields() {
+    document.querySelectorAll('[data-ope-field]').forEach(function (el) {
+      if (!el.querySelector('.ope-field-badge')) {
+        var b = document.createElement('span'); b.className = 'ope-field-badge'; el.appendChild(b);
+      }
+      el.classList.add('ope-field-node');
+      if (!el.getAttribute('data-ope-fid')) el.setAttribute('data-ope-fid', 'f' + (++nodeN));
+      validateField(el);
+    });
+  }
+
+  // ---- convert selected text box into a field (toolbar affordance) ----
+  // A small button on the format bar context: pressing "Field" on a text node
+  // promotes it. Simpler: expose via double-click on a field OR the public hook.
+  // We add a "Make field" action when a TEXT node is selected and not editing.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'F' && e.key !== 'f') return;
+    if (/input|textarea/i.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (selNode && selNode.getAttribute('data-ope-node') === 'text') {
+      makeField(selNode);
+      openFieldType(selNode);
+      setStatus('Marked as a field — choose its type', true);
+      e.preventDefault();
+    }
+  });
+
+  // public hook for page authors / agents: window.OPE.makeField(elOrSelector, type)
+  window.OPE = window.OPE || {};
+  window.OPE.makeField = function (sel, type) {
+    var el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+    makeField(el, type);
+    return el;
+  };
+  window.OPE.suggestType = suggestType;
+
   // ---------- wire up ----------
   function init() {
     buildToolbar();
     initExtras();
+    buildFmtBar();
+    buildFieldTypePanel();
+    initFields();
 
     viewBtn.addEventListener('click', function () { setViewMode(true); });
     viewToggle.addEventListener('click', function () { setViewMode(false); });
