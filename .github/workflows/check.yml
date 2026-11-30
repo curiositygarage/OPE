@@ -108,3 +108,23 @@ jobs:
         run: pip install weasyprint pikepdf pymupdf
       - name: AcroForm overlay selftest
         run: python tools/acroform_overlay.py --selftest
+
+  engine-browser:
+    # Proves the v1.2 engine in a real browser: the visual + interaction harness — toolbar
+    # size/collapse/fit, text wrapping + placeholder, drag/delete, image aspect-preserving
+    # resize, handle centring + glue, rule draw/move/mode-release, mode exclusivity,
+    # execCommand formatting, per-field validation states, save-strip contract, zero console
+    # errors — at two viewports. CI static gates cannot cover this; headless Chromium can.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: install playwright + chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i -D playwright@1.48.0 >/dev/null 2>&1
+          npx playwright install --with-deps chromium
+      - name: visual + interaction harness
+        run: node tests/visual-harness.js

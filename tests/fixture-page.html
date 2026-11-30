@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OPE v1.2 — Feature Test Page</title>
+<style>
+  body { margin: 0; font-family: Segoe UI, Helvetica, Arial, sans-serif; background: #f4f6fb; color: #1f2937; }
+  .sheet {
+    position: relative;
+    width: 794px;            /* A4 @96dpi */
+    min-height: 1123px;
+    margin: 24px auto;
+    background: #fff;
+    box-shadow: 0 4px 24px rgba(0,0,0,.12);
+    padding: 48px 56px;
+    box-sizing: border-box;
+  }
+  h1 { font-size: 26px; margin: 0 0 6px; color: #0b1e3d; }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 24px; }
+  .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: #1a4480; }
+  .row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .row label { width: 150px; font-size: 13px; color: #374151; }
+  .row .fld {
+    flex: 1; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 6px;
+    font-size: 13px; outline: none;
+  }
+  .row .fld:focus { border-color: #2563eb; }
+  .hint { font-size: 11px; color: #9ca3af; margin-top: 8px; }
+  .existing { padding: 14px; background: #f9fafb; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="sheet" id="sheet">
+  <h1>OPE v1.2 — Feature Sandbox</h1>
+  <div class="sub">Test Add Image · Add Text Box (font/size/bold/italic/underline) · per-field validation. Open with the engine, try each toolbar button, then Save.</div>
+
+  <div class="card">
+    <h2>1 — Add Image</h2>
+    <p style="font-size:13px;color:#4b5563;margin:0">Click <b>🖼 Add Image</b> in the toolbar, pick a photo, then <b>drag</b> it to place and drag the <b>blue corner</b> to resize. Save writes it into the page as a data-URI (under 2&nbsp;MB).</p>
+  </div>
+
+  <div class="card">
+    <h2>2 — Add Text Box (rich text)</h2>
+    <p style="font-size:13px;color:#4b5563;margin:0">Click <b>🔤 Add Text Box</b>, type, select some words and use the floating bar: <b>B / I / U</b> and the <b>font</b> + <b>size</b> pickers. Drag to move, blue corner to resize.</p>
+  </div>
+
+  <div class="card">
+    <h2>3 — Per-field validation</h2>
+    <p style="font-size:13px;color:#4b5563;margin:0 0 12px">These are real <code>&lt;input&gt;</code> fields with a <code>data-ope-field</code> type. Type into them — a green ✓ or red ✗ appears as you fill. Right now they carry a <em>pre-set</em> type; promote any text box to a field with <b>F</b> (or <code>window.OPE.makeField</code>) and double-click it to choose the type.</p>
+    <div class="row"><label>Email</label><input class="fld" id="f-email" name="email" type="text" data-ope-field="email" placeholder="you@example.com"></div>
+    <div class="row"><label>Phone</label><input class="fld" id="f-tel" name="phone" type="text" data-ope-field="tel" placeholder="+65 9123 4567"></div>
+    <div class="row"><label>Amount</label><input class="fld" id="f-amt" name="amount" type="text" data-ope-field="number" placeholder="1,250.00"></div>
+    <div class="row"><label>Date</label><input class="fld" id="f-date" name="date" type="text" data-ope-field="date" placeholder="2026-11-30 or 30/11/2026"></div>
+    <div class="row"><label>Website</label><input class="fld" id="f-url" name="website" type="text" data-ope-field="url" placeholder="https://example.com"></div>
+    <div class="row"><label>Postcode</label><input class="fld" id="f-pc" name="postcode" type="text" data-ope-field="postcode" placeholder="123456"></div>
+    <div class="hint">Try invalid values (e.g. <code>abc</code> in Email, <code>12</code> in Phone) to see the red state + message.</div>
+  </div>
+
+  <div class="card">
+    <h2>Existing draggable block (baseline still works)</h2>
+    <div class="existing cm-block">This block is a normal OPE draggable. The original Drag/EditText/Save flow must still work alongside the new buttons.</div>
+  </div>
+</div>
+
+<script>
+window.OPE_CONFIG = {
+  page: 'index.html',
+  draggable: ['.cm-block', '.card'],
+  editable: ['h1', 'h2', 'p'],
+  startIn: 'edit',
+  downloadOnSaveFail: true
+};
+</script>
+<script src="ope.js"></script>
+</body>
+</html>

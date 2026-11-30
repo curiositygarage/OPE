@@ -42,17 +42,29 @@
     }).join(',');
   }
   var css = '' +
-    '#ope-editbar{position:fixed;top:12px;right:12px;z-index:99999;display:flex;flex-direction:column;gap:6px;' +
-      'background:rgba(11,30,61,.94);border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:10px;' +
-      'box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(4px);max-width:210px;font-family:Segoe UI,Helvetica,Arial,sans-serif}' +
-    '#ope-editbar .ope-title{color:#d6e0f5;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;text-align:center}' +
-    '#ope-editbar button{display:block;width:100%;background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.25);' +
-      'border-radius:8px;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer;transition:background .15s;font-family:inherit}' +
+    '#ope-editbar{position:fixed;top:12px;right:12px;z-index:99999;display:flex;flex-direction:column;gap:5px;' +
+      'background:rgba(11,30,61,.94);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:8px;' +
+      'box-shadow:0 8px 28px rgba(0,0,0,.35);backdrop-filter:blur(4px);width:180px;font-family:Segoe UI,Helvetica,Arial,sans-serif}' +
+    '#ope-editbar .ope-title{color:#d6e0f5;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;' +
+      'text-align:center;display:flex;align-items:center;justify-content:space-between;padding:0 2px}' +
+    '#ope-editbar .ope-title button{width:auto;padding:1px 6px;font-size:10px;background:transparent;border:none;color:#9fb4d8}' +
+    '#ope-editbar .ope-title-btns{display:flex;gap:2px}' +
+    '#ope-editbar .ope-mode-note-wide{grid-column:1 / -1}' +
+    '#ope-editbar .ope-read{color:#7ee2a8;font-size:9px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;min-height:11px;line-height:1.3}' +
+    '#ope-editbar .ope-sec{color:#8fa7c9;font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin:2px 1px 0}' +
+    '#ope-editbar .ope-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}' +
+    '#ope-editbar .ope-grid .wide{grid-column:1 / -1}' +
+    '#ope-editbar button{display:block;width:100%;background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.2);' +
+      'border-radius:7px;padding:6px 4px;font-size:10.5px;font-weight:600;cursor:pointer;transition:background .15s;font-family:inherit;' +
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '#ope-editbar button:hover{background:#2553a8}' +
     '#ope-editbar button.active{background:#059669;border-color:#10b981}' +
-    '#ope-editbar .ope-hint{color:#bcc8e0;font-size:9.5px;line-height:1.4;text-align:center}' +
-    '#ope-editbar .ope-status{color:#7ee2a8;font-size:10px;font-weight:700;text-align:center;min-height:14px}' +
+    '#ope-editbar .ope-hint{color:#bcc8e0;font-size:9.5px;line-height:1.4;text-align:center;display:none}' +
+    '#ope-editbar .ope-status{color:#7ee2a8;font-size:9.5px;font-weight:700;text-align:center;min-height:13px;line-height:1.3}' +
     '#ope-editbar .ope-mode-note{color:#fbbf24;font-size:9.5px;text-align:center;font-weight:700;display:none}' +
+    '#ope-editbar.ope-collapsed .ope-body{display:none}' +
+    '#ope-editbar.ope-collapsed .ope-status{display:none}' +
+    '#ope-editbar .ope-body{display:flex;flex-direction:column;gap:4px}' +
     '#ope-view-toggle{position:fixed;bottom:14px;right:14px;z-index:99998;background:rgba(11,30,61,.85);color:#d6e0f5;' +
       'border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:7px 14px;font-size:11px;font-weight:700;cursor:pointer;' +
       'backdrop-filter:blur(4px);box-shadow:0 6px 20px rgba(0,0,0,.3);display:none;transition:background .15s;font-family:inherit}' +
@@ -76,17 +88,36 @@
     bar = document.createElement('div');
     bar.id = 'ope-editbar';
     bar.innerHTML =
-      '<div class="ope-title">✏️ Edit Mode</div>' +
-      '<button id="ope-view" type="button">👁 View Mode</button>' +
-      '<button id="ope-drag" type="button">🖐 Drag Elements</button>' +
-      '<div class="ope-mode-note" id="ope-dragmode-on">Drag ON — move blocks, then Save</div>' +
-      '<button id="ope-text" type="button">✍️ Edit Text</button>' +
-      '<div class="ope-mode-note" id="ope-textmode-on">Text ON — click wording to edit, then Save</div>' +
-      '<button id="ope-save" type="button">💾 Save to Server</button>' +
-      '<button id="ope-pdf" type="button">📄 Generate PDF</button>' +
-      '<button id="ope-reset" type="button">↩️ Reload (undo)</button>' +
-      '<div class="ope-hint">Click a green-outlined block to edit its wording. Drag blue-outlined blocks to move. Save writes the page + logs to changes.md. Generate PDF renders the current page (unsaved edits included) as a download.</div>' +
-      '<div class="ope-status" id="ope-status"></div>';
+      '<div class="ope-title"><span>✏️ Edit Mode</span><span class="ope-title-btns">' +
+        '<button id="ope-view" type="button" title="Switch to View Mode (hide the editor)">👁</button>' +
+        '<button id="ope-collapse" type="button" title="Collapse / expand the toolbar">▾</button>' +
+      '</span></div>' +
+      '<div class="ope-body">' +
+        '<div class="ope-sec">Insert</div>' +
+        '<div class="ope-grid">' +
+          '<button id="ope-img" type="button">🖼 Image</button>' +
+          '<button id="ope-box" type="button">🔤 Text</button>' +
+        '</div>' +
+        '<div class="ope-sec">Tools</div>' +
+        '<div class="ope-grid">' +
+          '<button id="ope-drag" type="button">🖐 Drag</button>' +
+          '<button id="ope-text" type="button">✍️ Text</button>' +
+          '<button id="ope-del" type="button">🗑 Delete</button>' +
+          '<button id="ope-line" type="button">📏 Rule</button>' +
+          '<button id="ope-elem" type="button" class="wide">🎯 Element</button>' +
+          '<div class="ope-mode-note ope-mode-note-wide" id="ope-dragmode-on">Drag ON — move blocks, then Save</div>' +
+          '<div class="ope-mode-note ope-mode-note-wide" id="ope-textmode-on">Text ON — click wording to edit, then Save</div>' +
+        '</div>' +
+        '<div class="ope-sec">Actions</div>' +
+        '<div class="ope-grid">' +
+          '<button id="ope-save" type="button">💾 Save</button>' +
+          '<button id="ope-dl" type="button">⬇ HTML</button>' +
+          '<button id="ope-pdf" type="button">📄 PDF</button>' +
+          '<button id="ope-reset" type="button">↩ Reload</button>' +
+        '</div>' +
+        '<div class="ope-read" id="ope-read"></div>' +
+        '<div class="ope-status" id="ope-status"></div>' +
+      '</div>';
     document.body.appendChild(bar);
 
     viewToggle = document.createElement('button');
@@ -105,6 +136,12 @@
     dragOnEl = document.getElementById('ope-dragmode-on');
     // text-mode note element
     window._ybTextOnEl = document.getElementById('ope-textmode-on');
+
+    // collapse toggle
+    document.getElementById('ope-collapse').addEventListener('click', function () {
+      var c = bar.classList.toggle('ope-collapsed');
+      this.textContent = c ? '▸' : '▾';
+    });
   }
 
   // ---------- helpers ----------
@@ -178,10 +215,14 @@
     document.body.classList.toggle('ope-view', view);
     viewToggle.style.display = view ? 'block' : 'none';
     if (view) {
-      dragOn = false; textOn = false;
-      document.body.classList.remove('ope-dragging', 'ope-texting');
-      if (dragBtn) { dragBtn.classList.remove('active'); dragBtn.textContent = '🖐 Drag Elements'; }
-      if (textBtn) { textBtn.classList.remove('active'); textBtn.textContent = '✍️ Edit Text'; }
+      // View Mode must be INERT: release every tool through the single mode authority
+      // so no click handler stays armed (BLOCK finding: Delete mode stayed live and
+      // clicking a block in View Mode deleted it).
+      if (typeof setMode === 'function' && MODE) setMode(null);
+      clearSelection();
+      if (activeTextNode) leaveTextEdit(activeTextNode);
+      if (dragBtn) { dragBtn.classList.remove('active'); dragBtn.textContent = '🖐 Drag'; }
+      if (textBtn) { textBtn.classList.remove('active'); textBtn.textContent = '✍️ Text'; }
       if (dragOnEl) dragOnEl.style.display = 'none';
       if (window._ybTextOnEl) window._ybTextOnEl.style.display = 'none';
       endTextEdit();
@@ -363,6 +404,35 @@
     });
   }
 
+  // Serialize the live DOM for save / pdf / download: returns a CLONE with all
+  // runtime-only state stripped. ONE implementation for all three paths — they
+  // must never drift (a review found doSave and downloadHtml stripping differently).
+  function strippedClone() {
+    var clone = document.documentElement.cloneNode(true);
+    var q = function (s, fn) { Array.prototype.forEach.call(clone.querySelectorAll(s), fn); };
+    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file, .ope-guide', function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    q('[data-ope-id]', function (n) { n.removeAttribute('data-ope-id'); });
+    q('[data-ope-ce]', function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-ce'); });
+    q('.ope-text-inner[contenteditable]', function (n) { n.removeAttribute('contenteditable'); });
+    q('[data-ope-handle], .ope-field-badge', function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    q('[data-ope-node],[data-ope-field]', function (n) {
+      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad');
+      n.removeAttribute('contenteditable');
+    });
+    q('.ope-field-node', function (n) { n.classList.remove('ope-field-node'); });
+    // TYPED VALUES: input.value is a live property; outerHTML serialises ATTRIBUTES
+    // only, so a user's typed value would be silently lost. Write it back into the
+    // attribute (textarea -> text content) so it survives save/pdf/download.
+    q('input[data-ope-field], textarea[data-ope-field]', function (n) {
+      if (n.tagName === 'TEXTAREA') n.textContent = n.value;
+      else n.setAttribute('value', n.value);
+    });
+    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
+      b.classList.remove('ope-dragging', 'ope-texting', 'ope-view', 'ope-drawing', 'ope-deleting', 'ope-editelem');
+    });
+    return clone;
+  }
+
   function doSave() {
     // capture any pending text edit (blur may not have fired)
     var active = document.activeElement;
@@ -370,41 +440,16 @@
 
     // Remember which mode we're in so we can restore it after save — the user
     // expects the OPE dialog to STAY alive after saving (they iterate: save →
-    // tweak → save again). Previously we called stripEditState() BEFORE the
-    // snapshot, which removed the toolbar/pill from the DOM → uiSnap was empty
-    // → nothing restored → the dialog vanished until refresh.
+    // tweak → save again).
     var wasView = document.body.classList.contains('ope-view');
-    var wasDrag = dragOn, wasText = textOn;
+    var wasMode = (typeof MODE !== 'undefined') ? MODE : (dragOn ? 'drag' : (textOn ? 'text' : null));
 
-    // Snapshot the OPE UI FIRST, then strip it from the serialized DOM (so the
-    // toolbar + pill don't get baked into the saved HTML → 2 bars next load).
-    var uiSnap = [];
-    var uiEls = document.querySelectorAll('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style');
-    for (var u = 0; u < uiEls.length; u++) {
-      var elUi = uiEls[u];
-      if (!elUi || !elUi.parentNode) continue;
-      uiSnap.push({ el: elUi, parent: elUi.parentNode, next: elUi.nextSibling });
-      elUi.parentNode.removeChild(elUi);
-    }
-    // Also strip transient edit attributes from the serialized DOM
-    document.querySelectorAll('[data-ope-id]').forEach(function (el) { el.removeAttribute('data-ope-id'); });
-    document.querySelectorAll('[data-ope-ce]').forEach(function (el) { el.removeAttribute('contenteditable'); el.removeAttribute('data-ope-ce'); });
-    // Don't serialize transient edit-mode body classes (self-heals on load via
-    // init() → setViewMode(true), but keep the saved file clean).
-    document.body.classList.remove('ope-dragging', 'ope-texting', 'ope-view');
-
-    var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    // Serialize a CLONE of the live DOM (strippedClone) — the live page is NEVER
+    // mutated, so the resize handle and validation badges keep working after save.
+    var clone = strippedClone();
+    var html = '<!DOCTYPE html>\n' + clone.outerHTML;
     var ver = currentVersion();
     var payload = { html: html, ope_ver: ver, changes: changes, page: PAGE };
-
-    // restore UI now (fetch is async; the page keeps its toolbar)
-    for (var v = 0; v < uiSnap.length; v++) {
-      var snap = uiSnap[v];
-      if (snap.next && snap.next.parentNode) snap.parent.insertBefore(snap.el, snap.next);
-      else snap.parent.appendChild(snap.el);
-    }
-    var barStill = document.getElementById('ope-editbar');
-    if (barStill) { bar = barStill; dragBtn = document.getElementById('ope-drag'); textBtn = document.getElementById('ope-text'); saveBtn = document.getElementById('ope-save'); pdfBtn = document.getElementById('ope-pdf'); resetBtn = document.getElementById('ope-reset'); viewBtn = document.getElementById('ope-view'); statusEl = document.getElementById('ope-status'); dragOnEl = document.getElementById('ope-dragmode-on'); window._ybTextOnEl = document.getElementById('ope-textmode-on'); viewToggle = document.getElementById('ope-view-toggle'); }
 
     fetch('/save?file=' + encodeURIComponent(PAGE), {
       method: 'POST',
@@ -425,7 +470,7 @@
         }
         // Restore the mode the user was in — keep the OPE alive for iterating.
         // Only fall back to clean view mode if they were already in view mode.
-        restoreModeAfterSave(wasView, wasDrag, wasText);
+        restoreModeAfterSave(wasView, wasMode);
       })
       .catch(function (err) {
         // no /save endpoint (file:// or extension-injected): hand the file back
@@ -435,63 +480,34 @@
         } else {
           setStatus('\u274c ' + err.message, false);
         }
-        restoreModeAfterSave(wasView, wasDrag, wasText);
+        restoreModeAfterSave(wasView, wasMode);
       });
   }
 
-  function restoreModeAfterSave(wasView, wasDrag, wasText) {
+  function restoreModeAfterSave(wasView, wasMode) {
     // If the user was in clean view mode, return there (pill stays visible).
     if (wasView) { setViewMode(true); return; }
-    // Otherwise stay in edit mode with the toolbar visible.
+    // Otherwise stay in edit mode with the toolbar visible and restore the
+    // exact tool they had (routed through the single mode authority).
     setViewMode(false);
-    if (wasDrag) {
-      dragOn = true;
-      document.body.classList.add('ope-dragging');
-      if (dragBtn) { dragBtn.classList.add('active'); dragBtn.textContent = '✋ Dragging (click to stop)'; }
-      if (dragOnEl) dragOnEl.style.display = 'block';
-    } else if (wasText) {
-      textOn = true;
-      document.body.classList.add('ope-texting');
-      if (textBtn) { textBtn.classList.add('active'); textBtn.textContent = '✍️ Editing (click to stop)'; }
-      if (window._ybTextOnEl) window._ybTextOnEl.style.display = 'block';
-      beginTextEdit();
-    }
+    if (typeof setMode === 'function') setMode(wasMode || null);
   }
 
   // ---------- generate pdf ----------
   // Renders the CURRENT live DOM (unsaved edits included) to a PDF download via
-  // POST /pdf. Mirrors doSave's snapshot-strip-serialize-restore so the toolbar
-  // and edit state are never baked into the rendered output.
+  // POST /pdf. Serializes a CLONE (never mutates the live page — same contract as
+  // doSave) so the toolbar, handles, format bar and edit state are never baked in.
   function doPDF() {
     // capture any pending text edit (blur may not have fired)
     var active = document.activeElement;
     if (active && active.isContentEditable && active.blur) active.blur();
 
     var wasView = document.body.classList.contains('ope-view');
-    var wasDrag = dragOn, wasText = textOn;
+    var wasMode = (typeof MODE !== 'undefined') ? MODE : (dragOn ? 'drag' : (textOn ? 'text' : null));
 
-    // Snapshot the OPE UI FIRST, then strip it from the serialized DOM.
-    var uiSnap = [];
-    var uiEls = document.querySelectorAll('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style');
-    for (var u = 0; u < uiEls.length; u++) {
-      var elUi = uiEls[u];
-      if (!elUi || !elUi.parentNode) continue;
-      uiSnap.push({ el: elUi, parent: elUi.parentNode, next: elUi.nextSibling });
-      elUi.parentNode.removeChild(elUi);
-    }
-    document.querySelectorAll('[data-ope-id]').forEach(function (el) { el.removeAttribute('data-ope-id'); });
-    document.querySelectorAll('[data-ope-ce]').forEach(function (el) { el.removeAttribute('contenteditable'); el.removeAttribute('data-ope-ce'); });
-    document.body.classList.remove('ope-dragging', 'ope-texting', 'ope-view');
-
-    var html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    var clone = strippedClone();
+    var html = '<!DOCTYPE html>\n' + clone.outerHTML;
     var payload = { html: html, page: PAGE };
-
-    // restore UI now (fetch is async; the page keeps its toolbar)
-    for (var v = 0; v < uiSnap.length; v++) {
-      var snap = uiSnap[v];
-      if (snap.next && snap.next.parentNode) snap.parent.insertBefore(snap.el, snap.next);
-      else snap.parent.appendChild(snap.el);
-    }
 
     setStatus('📄 Generating PDF…', true);
     fetch('/pdf?file=' + encodeURIComponent(PAGE), {
@@ -513,11 +529,11 @@
         document.body.removeChild(a);
         setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
         setStatus('✅ PDF downloaded', true);
-        restoreModeAfterSave(wasView, wasDrag, wasText);
+        restoreModeAfterSave(wasView, wasMode);
       })
       .catch(function (err) {
         setStatus('❌ ' + err.message, false);
-        restoreModeAfterSave(wasView, wasDrag, wasText);
+        restoreModeAfterSave(wasView, wasMode);
       });
   }
 
@@ -533,11 +549,15 @@
   var DUNIT = (CFG.units === 'mm') ? 'mm' : 'px';
   var MM_ANCHOR = CFG.mmAnchor || null;   // selector of the box that is MM_WIDTH wide
   var MM_WIDTH = CFG.mmWidth || 0;        // that box's true width in mm
-  var extraOn = null;                     // 'delete' | 'line'
+  var extraOn = null;                     // 'delete' | 'line' | 'text'
   var undoS = [];                         // delete undo stack
   var drawnN = 0;
   var elSel = null;                       // arrow-nudge target
-  var btnDel, btnLine, btnDl, readEl;
+  var btnDel, btnLine, btnDl, btnImg, btnBox, btnElem, readEl, fileInput;
+  var nodeN = 0;                          // count of image/text nodes added this session
+
+  // Max image size accepted as a data-URI (Willie: keep the saved HTML portable, < 2 MB).
+  var MAX_IMG_BYTES = 2 * 1024 * 1024;
 
   function dAnchor() {
     return (MM_ANCHOR && document.querySelector(MM_ANCHOR)) || document.body;
@@ -580,12 +600,43 @@
     'body.ope-drawing{user-select:none}' +
     'body.ope-drawing #ope-editbar{cursor:default}' +
     '.ope-rule{position:absolute;height:0;border-top:1px solid currentColor;opacity:.9}' +
+    '.ope-rule::before{content:"";position:absolute;left:0;right:0;top:-6px;height:13px;cursor:move}' +
     '.ope-guide{position:absolute;height:0;border-top:1px dashed #2563eb;opacity:.75}' +
-    '#ope-editbar .ope-read{color:#7ee2a8;font-size:9.5px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;min-height:12px}' +
     '#ope-editbar button.danger.active{background:#b91c1c;border-color:#ef4444}' +
-    '#ope-editbar .ope-row{display:flex;gap:5px}' +
-    '#ope-editbar .ope-row button{font-size:10.5px;padding:5px 4px;text-align:center}' +
-    '@media print{#ope-editbar,#ope-view-toggle,.ope-guide{display:none!important}}';
+    '.ope-img-node{position:absolute;z-index:5;max-width:none;cursor:move}' +
+    '.ope-img-node.ope-selected{outline:2px solid #2563eb;outline-offset:2px}' +
+    '.ope-node-handle{position:fixed;width:14px;height:14px;background:#2563eb;border:2px solid #fff;' +
+      'box-sizing:border-box;border-radius:3px;cursor:nwse-resize;z-index:100003;display:none;box-shadow:0 1px 4px rgba(0,0,0,.4)}' +
+    '.ope-rule.ope-selected,[data-ope-rule].ope-selected{outline:2px solid #2563eb;outline-offset:3px}' +
+    'body.ope-editelem [data-ope-node]:hover,body.ope-editelem .ope-rule:hover{outline:2px dashed #f59e0b!important}' +
+    '.ope-text-node{position:absolute;z-index:5;min-width:40px;min-height:24px;padding:2px 4px;' +
+      'background:transparent;cursor:move;outline:1px dashed transparent}' +
+    '.ope-text-inner{min-height:20px;outline:none}' +
+    '.ope-text-inner:empty::before{content:attr(data-ope-placeholder);color:#9ca3af;pointer-events:none}' +
+    '.ope-text-node.ope-selected{outline:2px solid #059669;outline-offset:2px}' +
+    '.ope-text-node[contenteditable="true"]{cursor:text;outline:1px solid #059669;background:rgba(5,150,105,.04)}' +
+    '#ope-fmtbar{position:fixed;z-index:100001;display:none;gap:4px;align-items:center;' +
+      'background:#0b1e3d;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:5px 7px;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.4);font-family:Segoe UI,Helvetica,Arial,sans-serif}' +
+    '#ope-fmtbar button,#ope-fmtbar select{background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.2);' +
+      'border-radius:5px;padding:3px 6px;font-size:11px;cursor:pointer;font-family:inherit}' +
+    '#ope-fmtbar button.active{background:#059669}' +
+    '#ope-fmtbar .ope-fmt-sep{width:1px;height:18px;background:rgba(255,255,255,.2);margin:0 2px}' +
+    '.ope-field-node{position:relative}' +
+    '.ope-field-node.ope-field-ok{border-color:#059669!important;background:rgba(5,150,105,.06)!important}' +
+    '.ope-field-node.ope-field-bad{border-color:#dc2626!important;background:rgba(220,38,38,.06)!important}' +
+    '.ope-field-badge{position:absolute;right:-2px;top:-16px;font-size:9px;font-weight:700;padding:1px 4px;' +
+      'border-radius:3px;pointer-events:none;display:none;white-space:nowrap}' +
+    '.ope-field-node.ope-field-bad .ope-field-badge{display:block;background:#dc2626;color:#fff}' +
+    '.ope-field-node.ope-field-ok .ope-field-badge{display:block;background:#059669;color:#fff}' +
+    '#ope-ftype{position:fixed;z-index:100002;display:none;background:#0b1e3d;border:1px solid rgba(255,255,255,.25);' +
+      'border-radius:8px;padding:8px;font-family:Segoe UI,Helvetica,Arial,sans-serif;font-size:11px;color:#d6e0f5;' +
+      'box-shadow:0 6px 20px rgba(0,0,0,.4)}' +
+    '#ope-ftype select{margin-top:4px;width:100%;background:#1a4480;color:#fff;border:1px solid rgba(255,255,255,.2);' +
+      'border-radius:5px;padding:4px;font-size:11px}' +
+    '@media print{#ope-editbar,#ope-view-toggle,.ope-guide,#ope-fmtbar,#ope-ftype,.ope-node-handle,.ope-field-badge{display:none!important}' +
+      '.ope-img-node,.ope-text-node{outline:none!important}' +
+      '.ope-img-node,.ope-text-node,.ope-field-node{outline:none!important;border:none!important}}';
   var xstyle = document.createElement('style');
   xstyle.id = 'ope-extras-style';
   xstyle.textContent = xcss;
@@ -594,58 +645,41 @@
   // ---------------- toolbar ----------------
   function initExtras() {
     if (!bar) return;
-    btnDel = document.createElement('button');
-    btnDel.id = 'ope-del'; btnDel.type = 'button'; btnDel.className = 'danger';
-    btnDel.textContent = '🗑 Delete Block';
-    bar.insertBefore(btnDel, saveBtn);
+    // all buttons live in the toolbar markup (buildToolbar); grab references here.
+    btnDel = document.getElementById('ope-del');
+    btnLine = document.getElementById('ope-line');
+    btnImg = document.getElementById('ope-img');
+    btnBox = document.getElementById('ope-box');
+    btnElem = document.getElementById('ope-elem');
+    btnDl = document.getElementById('ope-dl');
+    readEl = document.getElementById('ope-read');
+    btnDel.className = 'danger';
 
-    btnLine = document.createElement('button');
-    btnLine.id = 'ope-line'; btnLine.type = 'button';
-    btnLine.textContent = '📏 Draw Rule';
-    bar.insertBefore(btnLine, saveBtn);
+    // hidden file input for Add Image
+    fileInput = document.createElement('input');
+    fileInput.type = 'file'; fileInput.accept = 'image/*';
+    fileInput.style.display = 'none';
+    fileInput.id = 'ope-img-file';
+    document.body.appendChild(fileInput);
 
-    readEl = document.createElement('div');
-    readEl.className = 'ope-read';
-    bar.insertBefore(readEl, saveBtn);
-
-    var row = document.createElement('div');
-    row.className = 'ope-row';
-    btnDl = document.createElement('button');
-    btnDl.id = 'ope-dl'; btnDl.type = 'button'; btnDl.textContent = '⬇ HTML';
-    row.appendChild(btnDl);
-    bar.insertBefore(row, statusEl);
-
-    btnDel.addEventListener('click', function () { setExtra(extraOn === 'delete' ? null : 'delete'); });
-    btnLine.addEventListener('click', function () { setExtra(extraOn === 'line' ? null : 'line'); });
+    btnDel.addEventListener('click', function () { setMode(MODE === 'delete' ? null : 'delete'); });
+    btnLine.addEventListener('click', function () { setMode(MODE === 'line' ? null : 'line'); });
+    btnElem.addEventListener('click', function () { setMode(MODE === 'element' ? null : 'element'); });
     btnDl.addEventListener('click', downloadHtml);
+    btnImg.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', onImagePicked);
+    btnBox.addEventListener('click', addTextBox);
 
   }
 
-  function setExtra(mode) {
-    extraOn = mode;
-    document.body.classList.toggle('ope-deleting', mode === 'delete');
-    document.body.classList.toggle('ope-drawing', mode === 'line');
-    if (btnDel) { btnDel.classList.toggle('active', mode === 'delete'); btnDel.textContent = mode === 'delete' ? '🗑 Deleting (click to stop)' : '🗑 Delete Block'; }
-    if (btnLine) { btnLine.classList.toggle('active', mode === 'line'); btnLine.textContent = mode === 'line' ? '📏 Drawing (click to stop)' : '📏 Draw Rule'; }
-    if (mode) {                        // the three modes are exclusive
-      if (dragOn) dragBtn.click();
-      if (textOn) textBtn.click();
-      setStatus(mode === 'delete' ? 'Delete ON — click a block to remove it · U undoes'
-                                  : 'Draw ON — drag across the page to add a rule · Shift keeps it level');
-    } else dRead('');
-  }
-
-  // ---------------- delete + undo ----------------
+  // ---------------- delete (click in Delete mode; Delete key handled below) -------
   document.addEventListener('click', function (e) {
     if (extraOn !== 'delete') return;
     if (e.target.closest && e.target.closest('#ope-editbar')) return;
-    var el = e.target.closest ? e.target.closest(DRAGGABLE || '[data-blk]') : null;
+    var el = e.target.closest ? e.target.closest('[data-ope-node],[data-ope-rule],.ope-rule,' + (DRAGGABLE || '[data-blk]')) : null;
     if (!el) return;
     e.preventDefault(); e.stopPropagation();
-    undoS.push({ el: el, parent: el.parentNode, next: el.nextSibling });
-    changes.push({ type: 'delete', id: opeId(el), label: labelFor(el), before: 'present', after: 'removed' });
-    el.parentNode.removeChild(el);
-    setStatus('Deleted “' + labelFor(el) + '” — press U to undo, then 💾 Save', true);
+    removeElement(el);
     dRead('deleted · U to undo');
   }, true);
 
@@ -714,30 +748,15 @@
     if (CFG.ruleColor) g.style.color = CFG.ruleColor;
     changes.push({ type: 'add', id: 'rule-' + (++drawnN), label: 'rule drawn',
                    before: '-', after: g.style.left + ',' + g.style.top + ' w' + g.style.width });
-    setStatus('Rule added — 💾 Save to write it', true);
+    // leave draw mode so the mouse is not stuck drawing; select the new rule so it can be
+    // moved / resized immediately (no second click needed).
+    setMode(null);
+    selectNode(g);
+    setStatus('Rule added — it is selected: drag to move, corner to lengthen, Delete to remove, 💾 Save', true);
     dRead('');
   });
 
-  // ---------------- resize (right end of a rule or a sized block) ----------------
-  var rz = null;
-  document.addEventListener('mousedown', function (e) {
-    if (extraOn) return;
-    var el = e.target.closest ? e.target.closest('[data-ope-rule]') : null;
-    if (!el) return;
-    var r = el.getBoundingClientRect();
-    if (Math.abs(e.clientX - r.right) > 8) return;
-    e.preventDefault(); e.stopPropagation();
-    rz = { el: el, x0: e.clientX, w0: r.width / dEffScale(el), k: dUnitScale() };
-  }, true);
-  document.addEventListener('mousemove', function (e) {
-    if (!rz) return;
-    var w = (rz.w0 + (e.clientX - rz.x0) / dEffScale(rz.el)) * rz.k;
-    rz.el.style.width = Math.max(1, Math.round(w * 10) / 10) + (DUNIT === 'mm' ? 'mm' : 'px');
-    dRead('width ' + Math.round(w * 10) / 10 + (DUNIT === 'mm' ? 'mm' : 'px'));
-  });
-  document.addEventListener('mouseup', function () {
-    if (rz) { setStatus('Resized — 💾 Save to write it', true); rz = null; }
-  });
+  // (rule/block resize is handled by the single unified corner handle above)
 
   // ---------------- selection for arrow-nudge ----------------
   document.addEventListener('mousedown', function (e) {
@@ -748,15 +767,8 @@
 
   // ---------------- download (file:// safe) ----------------
   function downloadHtml() {
-    var clone = document.documentElement.cloneNode(true);
-    ['#ope-editbar', '#ope-view-toggle', 'style#ope-v2-style', 'style#ope-extras-style', '.ope-guide']
-      .forEach(function (s) { Array.prototype.forEach.call(clone.querySelectorAll(s), function (n) { n.parentNode.removeChild(n); }); });
-    Array.prototype.forEach.call(clone.querySelectorAll('[contenteditable],[data-ope-id]'), function (n) {
-      n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-id');
-    });
-    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
-      b.classList.remove('ope-view', 'ope-dragging', 'ope-texting', 'ope-deleting', 'ope-drawing');
-    });
+    // Same shared strip as doSave/doPDF (strippedClone handles the .ope-guide too).
+    var clone = strippedClone();
     var blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -770,46 +782,585 @@
     if (elSel && !extraOn) { var p = dPos(elSel); dRead(labelFor(elSel) + '  ' + p.left.toFixed(2) + ' , ' + p.top.toFixed(2)); }
   });
 
+  // ==========================================================================
+  // ========== v1.2 — Add Image · Add Text Box · Edit Element · per-field =====
+  // New nodes are SELF-DESCRIBING in the saved markup (inline styles +
+  // data-ope-* attrs), so doSave()'s outerHTML captures them and a reloaded
+  // page renders them correctly with no engine-driven reconstruction.
+  //
+  // Interaction model (rewritten 2026-11-30 after first browser test):
+  //  - ONE floating resize handle lives on <body>, pinned to the selected node's
+  //    bottom-right corner (nested handles break on <img> — void elements cannot
+  //    have children — and get wiped inside contenteditable boxes). This is why
+  //    image resize + text-box drag failed before.
+  //  - Any [data-ope-node], [data-ope-rule], or (in Edit Element mode) any picked
+  //    element can be moved by dragging, resized via the corner handle, and deleted
+  //    with Delete/Backspace (undoable). New nodes insert at the last mouse position.
+  //  - Modes (drag / text / line / delete / element) are mutually exclusive via a
+  //    single setMode() authority — activating one releases the others, so the
+  //    mouse can never be stuck in the previous tool.
+  // ==========================================================================
+  var selNode = null;          // currently selected element (node, rule, or edit-elem)
+  var rzNode = null;           // resize state for the selected element
+  var fmtBar = null;           // floating format bar (text box)
+  var ftypePanel = null;       // field-type chooser
+  var activeTextNode = null;   // text node currently in text-edit mode
+  var nodeDrag = null;         // drag state
+  var lastMouse = { x: 0, y: 0 };
+  var editElemOn = false;      // "Edit Element" universal mode
+  var cornerHandle = null;     // the single body-level handle
+
+  document.addEventListener('mousemove', function (e) { lastMouse.x = e.clientX; lastMouse.y = e.clientY; }, true);
+
+  // the element we treat as the interactive unit (node, rule, or edit-target)
+  function interactiveTarget(el) {
+    return el && el.closest ? el.closest('[data-ope-node],[data-ope-rule],.ope-rule') : null;
+  }
+
+  // ---- the single body-level corner handle ----
+  function ensureHandle() {
+    if (cornerHandle) return cornerHandle;
+    cornerHandle = document.createElement('div');
+    cornerHandle.className = 'ope-node-handle';
+    cornerHandle.setAttribute('data-ope-handle', '1');
+    cornerHandle.style.display = 'none';
+    cornerHandle.addEventListener('mousedown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      if (!selNode) return;
+      var r = selNode.getBoundingClientRect();
+      rzNode = { el: selNode, x0: e.clientX, y0: e.clientY,
+                 w0: r.width / dEffScale(selNode) * dUnitScale(), h0: r.height / dEffScale(selNode) * dUnitScale(),
+                 isImg: selNode.tagName === 'IMG',
+                 isRule: selNode.hasAttribute('data-ope-rule') || selNode.classList.contains('ope-rule') };
+    });
+    document.body.appendChild(cornerHandle);
+    return cornerHandle;
+  }
+  function positionHandle() {
+    if (!cornerHandle) return;
+    if (!selNode || !selNode.isConnected) { cornerHandle.style.display = 'none'; return; }
+    var r = selNode.getBoundingClientRect();
+    cornerHandle.style.display = 'block';
+    cornerHandle.style.left = (r.right - 7) + 'px';   // fixed positioning: viewport coords
+    cornerHandle.style.top = (r.bottom - 7) + 'px';
+  }
+
+  // ---- selection ----
+  function selectNode(node) {
+    if (selNode && selNode !== node) selNode.classList.remove('ope-selected');
+    selNode = node;
+    if (node) { node.classList.add('ope-selected'); ensureHandle(); positionHandle(); }
+    else if (cornerHandle) cornerHandle.style.display = 'none';
+    positionFmtBar();
+    if (node && node.tagName && (node.tagName === 'IMG')) {
+      setStatus('Image selected — drag to move, drag the blue corner to resize, Delete to remove', true);
+    } else if (node && (node.hasAttribute && (node.hasAttribute('data-ope-rule') || node.classList.contains('ope-rule')))) {
+      setStatus('Rule selected — drag to move, drag the corner to lengthen, Delete to remove', true);
+    }
+  }
+  function clearSelection() {
+    if (selNode) selNode.classList.remove('ope-selected');
+    selNode = null;
+    if (cornerHandle) cornerHandle.style.display = 'none';
+    if (fmtBar) fmtBar.style.display = 'none';
+    if (ftypePanel) ftypePanel.style.display = 'none';
+  }
+  // re-pin the handle on scroll / window resize so it tracks the node
+  window.addEventListener('scroll', positionHandle, true);
+  window.addEventListener('resize', function () { positionHandle(); positionFmtBar(); });
+
+  // ---- unified mode authority: exactly one tool active at a time ----
+  // modes: 'drag' | 'text' | 'line' | 'delete' | 'element' | null
+  var MODE = null;
+  function setMode(next) {
+    // tear down the previous mode's state
+    if (MODE === 'drag' && dragOn) toggleDragRaw(false);
+    if (MODE === 'text' && textOn) toggleTextRaw(false);
+    if (MODE === 'line') { if (lineGhost) { lineGhost.parentNode && lineGhost.parentNode.removeChild(lineGhost); } lineGhost = null; lineStart = null; }
+    if (MODE === 'element') { } // nothing to tear down; the picked element is ephemeral
+    extraOn = (next === 'delete' || next === 'line') ? next : null;
+    editElemOn = (next === 'element');
+    document.body.classList.toggle('ope-deleting', next === 'delete');
+    document.body.classList.toggle('ope-drawing', next === 'line');
+    document.body.classList.toggle('ope-editelem', next === 'element');
+    if (next === 'drag') toggleDragRaw(true);
+    if (next === 'text') toggleTextRaw(true);
+    MODE = next;
+    syncModeButtons();
+    if (next === 'delete') setStatus('Delete ON — click a block to remove it · U undoes', true);
+    else if (next === 'line') setStatus('Draw ON — drag to add a rule; then drag/resize it like any element · Shift keeps level', true);
+    else if (next === 'element') setStatus('Edit Element ON — click any element to move / resize / delete it', true);
+    else if (!next) dRead('');
+  }
+  function syncModeButtons() {
+    if (btnDel) { btnDel.classList.toggle('active', MODE === 'delete'); btnDel.textContent = MODE === 'delete' ? '🗑 Deleting (click to stop)' : '🗑 Delete Block'; }
+    if (btnLine) { btnLine.classList.toggle('active', MODE === 'line'); btnLine.textContent = MODE === 'line' ? '📏 Drawing (click to stop)' : '📏 Draw Rule'; }
+    if (btnElem) { btnElem.classList.toggle('active', MODE === 'element'); btnElem.textContent = MODE === 'element' ? '🎯 Picking (click to stop)' : '🎯 Edit Element'; }
+    if (dragBtn) { dragBtn.classList.toggle('active', dragOn); dragBtn.textContent = dragOn ? '✋ Dragging (click to stop)' : '🖐 Drag'; }
+    if (dragOnEl) dragOnEl.style.display = dragOn ? 'block' : 'none';
+    if (textBtn) { textBtn.classList.toggle('active', textOn); textBtn.textContent = textOn ? '✍️ Editing (click to stop)' : '✍️ Text'; }
+    if (window._ybTextOnEl) window._ybTextOnEl.style.display = textOn ? 'block' : 'none';
+  }
+  // low-level toggles (used by setMode; keep dragOn/textOn in sync with body classes)
+  function toggleDragRaw(on) {
+    dragOn = on;
+    document.body.classList.toggle('ope-dragging', on);
+  }
+  function toggleTextRaw(on) {
+    textOn = on;
+    document.body.classList.toggle('ope-texting', on);
+    if (on) beginTextEdit(); else endTextEdit();
+  }
+
+  // ---- Add Image ----
+  function onImagePicked() {
+    var file = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMG_BYTES) {
+      setStatus('Image is ' + Math.round(file.size / 1024) + ' KB — keep it under 2 MB so the saved HTML stays portable', false);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () { addImageNode(reader.result); };
+    reader.readAsDataURL(file);
+  }
+
+  // ---- page-unit helpers (mm pages write mm; px pages write px, k=1) ----
+  function unitSuffix() { return DUNIT === 'mm' ? 'mm' : 'px'; }
+  function unitFmt(v) { return (Math.round(v * 10) / 10) + unitSuffix(); }
+  function unitPosFromMouse(w, h) {
+    // page-unit position so the new node's centre sits at the last mouse position.
+    // The anchor rect generalises scroll offset: ar.left is negative when scrolled.
+    var k = dUnitScale();
+    var a = dAnchor(), ar = a.getBoundingClientRect();
+    var x = lastMouse.x || (window.innerWidth / 2);
+    var y = lastMouse.y || (window.innerHeight / 2);
+    return { left: (x - ar.left) * k - w / 2, top: (y - ar.top) * k - h / 2 };
+  }
+
+  function addImageNode(dataUri) {
+    var img = document.createElement('img');
+    img.setAttribute('data-ope-node', 'image');
+    img.className = 'ope-img-node';
+    img.src = dataUri;
+    img.alt = 'added image';
+    var k = dUnitScale();
+    var w = 240 * k;                       // initial width in page units
+    var pos = unitPosFromMouse(w, 160 * k);
+    img.style.position = 'absolute';
+    img.style.left = unitFmt(pos.left);
+    img.style.top = unitFmt(pos.top);
+    img.style.width = unitFmt(w);
+    img.style.height = 'auto';
+    img.style.zIndex = '5';
+    dAnchor().appendChild(img);
+    changes.push({ type: 'add', id: 'img-' + (++nodeN), label: 'image added', before: '-', after: 'image @ ' + img.style.left + ',' + img.style.top });
+    selectNode(img);
+    setStatus('Image added — drag to move, drag the blue corner to resize, Delete to remove, 💾 Save', true);
+  }
+
+  // ---- Add Text Box (rich text via execCommand -> plain portable HTML) ----
+  function addTextBox() {
+    var box = document.createElement('div');
+    box.setAttribute('data-ope-node', 'text');
+    box.className = 'ope-text-node';
+    var k = dUnitScale();
+    var w = 280 * k, h = 48 * k;
+    var pos = unitPosFromMouse(w, h);
+    box.style.position = 'absolute';
+    box.style.left = unitFmt(pos.left);
+    box.style.top = unitFmt(pos.top);
+    box.style.width = unitFmt(w);
+    box.style.minHeight = unitFmt(40 * k);
+    box.style.fontFamily = 'Arial, Helvetica, sans-serif';
+    box.style.fontSize = '14px';
+    box.style.lineHeight = '1.4';
+    box.style.color = '#111';
+    box.style.zIndex = '5';
+    var inner = document.createElement('div');
+    inner.className = 'ope-text-inner';
+    inner.setAttribute('data-ope-placeholder', 'Type here…');
+    box.appendChild(inner);
+    dAnchor().appendChild(box);
+    changes.push({ type: 'add', id: 'text-' + (++nodeN), label: 'text box added', before: '-', after: 'text @ ' + box.style.left + ',' + box.style.top });
+    selectNode(box);
+    enterTextEdit(box);
+    setStatus('Text box added — type inside; drag the box (not the text) to move, corner to resize, Delete to remove', true);
+  }
+
+  function textInner(box) { return box && box.querySelector ? box.querySelector('.ope-text-inner') : box; }
+
+  function enterTextEdit(box) {
+    if (!box) return;
+    var inner = textInner(box);
+    box.setAttribute('data-ope-ce', '1');
+    (inner || box).setAttribute('contenteditable', 'true');
+    activeTextNode = box;
+    (inner || box).focus();
+    positionFmtBar();
+    if (fmtBar) fmtBar.style.display = 'flex';
+  }
+  function leaveTextEdit(box) {
+    if (!box) return;
+    var inner = textInner(box);
+    if (inner) inner.removeAttribute('contenteditable');
+    box.removeAttribute('contenteditable');
+    box.removeAttribute('data-ope-ce');
+    if (activeTextNode === box) activeTextNode = null;
+    if (fmtBar) fmtBar.style.display = 'none';
+  }
+
+  // ---- floating format bar ----
+  function buildFmtBar() {
+    fmtBar = document.createElement('div');
+    fmtBar.id = 'ope-fmtbar';
+    var fonts = ['Arial, Helvetica, sans-serif', 'Georgia, serif', 'Times New Roman, serif',
+                 'Verdana, sans-serif', 'Courier New, monospace', 'system-ui, sans-serif'];
+    var opts = fonts.map(function (f) { return '<option value="' + f + '">' + f.split(',')[0] + '</option>'; }).join('');
+    var sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32];
+    var sopt = sizes.map(function (s) { return '<option value="' + s + '"' + (s === 14 ? ' selected' : '') + '>' + s + 'px</option>'; }).join('');
+    fmtBar.innerHTML =
+      '<button type="button" data-cmd="bold" title="Bold"><b>B</b></button>' +
+      '<button type="button" data-cmd="italic" title="Italic"><i>I</i></button>' +
+      '<button type="button" data-cmd="underline" title="Underline"><u>U</u></button>' +
+      '<span class="ope-fmt-sep"></span>' +
+      '<select id="ope-fmt-font" title="Font family">' + opts + '</select>' +
+      '<select id="ope-fmt-size" title="Font size">' + sopt + '</select>';
+    document.body.appendChild(fmtBar);
+    fmtBar.querySelectorAll('button[data-cmd]').forEach(function (b) {
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      b.addEventListener('click', function () {
+        if (!activeTextNode) return;
+        try { document.execCommand(b.getAttribute('data-cmd'), false, null); } catch (err) {}
+        b.classList.toggle('active');
+        (textInner(activeTextNode) || activeTextNode).focus();
+      });
+    });
+    var fsel = fmtBar.querySelector('#ope-fmt-font');
+    fsel.addEventListener('change', function () {
+      if (!activeTextNode) return;
+      activeTextNode.style.fontFamily = fsel.value;
+      try { document.execCommand('fontName', false, fsel.value); } catch (err) {}
+      (textInner(activeTextNode) || activeTextNode).focus();
+    });
+    var ssel = fmtBar.querySelector('#ope-fmt-size');
+    ssel.addEventListener('change', function () {
+      if (!activeTextNode) return;
+      activeTextNode.style.fontSize = ssel.value + 'px';
+      try {
+        var sel = window.getSelection();
+        if (sel && sel.rangeCount && !sel.isCollapsed) {
+          document.execCommand('fontSize', false, '7');
+          activeTextNode.querySelectorAll('font[size="7"]').forEach(function (f) {
+            var sp = document.createElement('span'); sp.style.fontSize = ssel.value + 'px';
+            while (f.firstChild) sp.appendChild(f.firstChild);
+            f.replaceWith(sp);
+          });
+        }
+      } catch (err) {}
+      (textInner(activeTextNode) || activeTextNode).focus();
+    });
+  }
+  function positionFmtBar() {
+    if (!fmtBar || !activeTextNode) return;
+    var r = activeTextNode.getBoundingClientRect();
+    fmtBar.style.left = Math.max(8, r.left) + 'px';
+    fmtBar.style.top = Math.max(8, r.top - 40) + 'px';
+  }
+
+  // ---- resize (shared: img aspect-locked unless Shift; text/rule free) ----
+  document.addEventListener('mousemove', function (e) {
+    if (!rzNode) return;
+    var sf = dEffScale(rzNode.el) || 1;
+    var k = dUnitScale();
+    // page-unit deltas: layout px = screen / dEffScale, page units = layout * k
+    var dw = (e.clientX - rzNode.x0) / sf * k;
+    var dh = (e.clientY - rzNode.y0) / sf * k;
+    var w = Math.max(20 * k, rzNode.w0 + dw);
+    if (rzNode.isRule) {
+      // rules are height:0 lines — resize = length from the left edge
+      rzNode.el.style.width = unitFmt(Math.max(1, rzNode.w0 + dw));
+      dRead('rule length ' + Math.round((rzNode.w0 + dw) * 10) / 10 + unitSuffix());
+    } else if (rzNode.isImg && !e.shiftKey) {
+      rzNode.el.style.width = unitFmt(w);
+      rzNode.el.style.height = 'auto';
+    } else {
+      var h = Math.max(16 * k, rzNode.h0 + dh);
+      rzNode.el.style.width = unitFmt(w);
+      rzNode.el.style.height = unitFmt(h);
+    }
+    positionHandle(); positionFmtBar();
+    dRead('size ' + Math.round(rzNode.el.getBoundingClientRect().width) + ' × ' + Math.round(rzNode.el.getBoundingClientRect().height));
+  });
+  document.addEventListener('mouseup', function () {
+    if (rzNode) {
+      changes.push({ type: 'resize', id: labelFor(rzNode.el), label: labelFor(rzNode.el),
+                     before: '-', after: rzNode.el.style.width + ' × ' + rzNode.el.style.height });
+      setStatus('Resized — 💾 Save to write it', true);
+      rzNode = null;
+    }
+  });
+
+  // ---- drag any interactive element (nodes, rules, edit-element target) ----
+  document.addEventListener('mousedown', function (e) {
+    if (e.target.closest && e.target.closest('#ope-editbar,#ope-fmtbar,#ope-ftype,[data-ope-handle]')) return;
+    // Edit Element mode: pick the clicked element itself
+    if (editElemOn) {
+      if (e.target.closest && e.target.closest('#ope-editbar')) return;
+      var pick = e.target === document.body || e.target === document.documentElement ? null : e.target;
+      if (!pick) { clearSelection(); return; }
+      // if the picked element is a node/rule, treat normally; else make it the edit target
+      startDragOn(pick, e);
+      e.preventDefault();
+      return;
+    }
+    var target = interactiveTarget(e.target);
+    if (target) {
+      // Text box in edit mode: clicks INSIDE the editable text must place the caret /
+      // select text — the browser handles that, so do not start a drag. Dragging the
+      // box still works from its border/padding (outside .ope-text-inner) and via the
+      // corner handle. (Was checking contenteditable on the OUTER box; it lives on the
+      // inner .ope-text-inner — the check was dead and caret placement was broken.)
+      if (target.getAttribute('data-ope-node') === 'text') {
+        var inner = textInner(target);
+        var insideText = inner && inner.contains(e.target) && inner.getAttribute('contenteditable') === 'true';
+        if (insideText) {
+          selectNode(target);
+          return;
+        }
+      }
+      startDragOn(target, e);
+      e.preventDefault();
+    } else if (selNode && !(activeTextNode && activeTextNode.contains(e.target))) {
+      if (activeTextNode) leaveTextEdit(activeTextNode);
+      clearSelection();
+    }
+  }, true);
+
+  function startDragOn(el, e) {
+    selectNode(el);
+    // Read the element's current position in PAGE UNITS via dPos (normalises mm/px to the
+    // page unit system), so dragging an mm-positioned rule keeps mm and never rewrites
+    // 60mm -> 60px (3.78x fly).
+    var p = dPos(el);
+    var cs = getComputedStyle(el);
+    nodeDrag = { el: el, x0: e.clientX, y0: e.clientY, l0: p.left, t0: p.top,
+                 wasStatic: cs.position === 'static' };
+    if (nodeDrag.wasStatic) {
+      el.style.position = 'absolute';
+      dSet(el, p.left, p.top);
+    }
+  }
+  document.addEventListener('mousemove', function (e) {
+    if (!nodeDrag) return;
+    // screen px -> page units: layout px = screen px / dEffScale (CSS zoom/transform),
+    // page units = layout px * dUnitScale (mm-per-px on mm pages, 1 on px pages).
+    var sf = dEffScale(nodeDrag.el) || 1;
+    var k = dUnitScale();
+    var nx = nodeDrag.l0 + (e.clientX - nodeDrag.x0) / sf * k;
+    var ny = nodeDrag.t0 + (e.clientY - nodeDrag.y0) / sf * k;
+    dSet(nodeDrag.el, nx, ny);
+    positionHandle(); positionFmtBar();
+    dRead('at ' + Math.round(nx * 10) / 10 + ',' + Math.round(ny * 10) / 10);
+  });
+  document.addEventListener('mouseup', function () {
+    if (nodeDrag) {
+      changes.push({ type: 'move', id: labelFor(nodeDrag.el), label: labelFor(nodeDrag.el),
+                     before: '-', after: nodeDrag.el.style.left + ',' + nodeDrag.el.style.top });
+      setStatus('Moved — 💾 Save to write it', true);
+      nodeDrag = null;
+    }
+  });
+
+  // ---- keyboard: Delete removes the selected element (undoable) ----
+  document.addEventListener('keydown', function (e) {
+    if (/^(INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    // View Mode is inert: nothing edits or deletes there.
+    if (document.body.classList.contains('ope-view')) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selNode) {
+      e.preventDefault();
+      removeElement(selNode);
+    }
+  });
+
+  function removeElement(el) {
+    if (!el || !el.parentNode) return;
+    undoS.push({ el: el, parent: el.parentNode, next: el.nextSibling });
+    changes.push({ type: 'delete', id: (el.getAttribute && el.getAttribute('data-ope-fid')) || labelFor(el), label: labelFor(el), before: 'present', after: 'removed' });
+    el.parentNode.removeChild(el);
+    if (selNode === el) { selNode = null; if (cornerHandle) cornerHandle.style.display = 'none'; }
+    setStatus('Deleted — press U to undo, then 💾 Save', true);
+  }
+
+  // double-click a text node to edit it; click a field node to open the type chooser
+  document.addEventListener('dblclick', function (e) {
+    if (document.body.classList.contains('ope-view')) return; // inert in View Mode
+    var node = e.target.closest ? e.target.closest('[data-ope-node="text"]') : null;
+    if (node) { enterTextEdit(node); selectNode(node); e.preventDefault(); return; }
+    var field = e.target.closest ? e.target.closest('[data-ope-field]') : null;
+    if (field) { openFieldType(field); e.preventDefault(); }
+  }, true);
+
+  // ==========================================================================
+  // ============ per-field validation (v1.2.0) ===============================
+  // A field is any element carrying data-ope-field="<type>". Type is chosen
+  // by the human/agent (chooser) and auto-suggested from the name/label. The
+  // value is validated on input/blur; visual state + badge. This is a LIVE-PAGE
+  // feature — the value is what carries into a saved page / flat PDF.
+  // ==========================================================================
+  var VALIDATORS = {
+    text:     function (v) { return v.length > 0; },
+    email:    function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); },
+    tel:      function (v) { var d = v.replace(/[^\d]/g, ''); return d.length >= 7 && d.length <= 15; },
+    number:   function (v) { return /^-?\d+(\.\d+)?$/.test(v.replace(/,/g, '')); },
+    date:     function (v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) || /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(v); },
+    url:      function (v) { return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(v); },
+    postcode: function (v) { return /^[A-Za-z0-9 -]{3,10}$/.test(v); },
+    none:     function () { return true; }
+  };
+  var TYPE_LABELS = {
+    text: 'Text', email: 'Email', tel: 'Phone / Tel', number: 'Number',
+    date: 'Date', url: 'URL', postcode: 'Postcode / ZIP', none: 'No validation'
+  };
+  // auto-suggest a field type from its name/label/placeholder text
+  var SUGGEST = [
+    ['email',    /e-?mail/i],
+    ['tel',      /phone|tel|mobile|contact\s*(no|num|number)?/i],
+    ['number',   /amount|price|total|qty|quantity|count|number|salary|fee|cost/i],
+    ['date',     /date|dob|birth|expiry|expire|issued/i],
+    ['url',      /url|website|web ?site|link|homepage/i],
+    ['postcode', /post ?code|postal|zip\b|zip ?code/i]
+  ];
+  function suggestType(text) {
+    if (!text) return 'text';
+    for (var i = 0; i < SUGGEST.length; i++) { if (SUGGEST[i][1].test(text)) return SUGGEST[i][0]; }
+    return 'text';
+  }
+
+  function fieldValue(el) {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return el.value || '';
+    return (el.textContent || '').trim();
+  }
+  function validateField(el) {
+    var type = el.getAttribute('data-ope-field') || 'text';
+    if (type === 'none') { el.classList.remove('ope-field-ok', 'ope-field-bad'); return true; }
+    var v = fieldValue(el);
+    if (v === '') { el.classList.remove('ope-field-ok', 'ope-field-bad'); return true; } // empty = neutral
+    var ok = (VALIDATORS[type] || VALIDATORS.text)(v);
+    el.classList.toggle('ope-field-ok', ok);
+    el.classList.toggle('ope-field-bad', !ok);
+    var badge = el.querySelector ? el.querySelector('.ope-field-badge') : null;
+    if (badge) badge.textContent = ok ? '✓ ' + (TYPE_LABELS[type] || type) : '✗ invalid ' + (TYPE_LABELS[type] || type);
+    return ok;
+  }
+  // validate on input + blur for every field, now and as nodes are added
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-ope-field') != null) validateField(e.target);
+  }, true);
+  document.addEventListener('blur', function (e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-ope-field') != null) validateField(e.target);
+  }, true);
+
+  // ---- field-type chooser ----
+  function buildFieldTypePanel() {
+    ftypePanel = document.createElement('div');
+    ftypePanel.id = 'ope-ftype';
+    var opts = Object.keys(TYPE_LABELS).map(function (k) {
+      return '<option value="' + k + '">' + TYPE_LABELS[k] + '</option>';
+    }).join('');
+    ftypePanel.innerHTML = '<div>Field type</div><select id="ope-ftype-sel">' + opts + '</select>';
+    document.body.appendChild(ftypePanel);
+    ftypePanel.querySelector('#ope-ftype-sel').addEventListener('change', function () {
+      if (!ftypeTarget) return;
+      ftypeTarget.setAttribute('data-ope-field', this.value);
+      validateField(ftypeTarget);
+      setStatus('Field type: ' + TYPE_LABELS[this.value], true);
+    });
+  }
+  var ftypeTarget = null;
+  function openFieldType(el) {
+    ftypeTarget = el;
+    if (!ftypePanel) return;
+    var cur = el.getAttribute('data-ope-field') || suggestType(fieldValue(el) || el.textContent);
+    ftypePanel.querySelector('#ope-ftype-sel').value = cur;
+    var r = el.getBoundingClientRect();
+    ftypePanel.style.left = Math.max(8, r.left) + 'px';
+    ftypePanel.style.top = Math.min(window.innerHeight - 80, r.bottom + 4) + 'px';
+    ftypePanel.style.display = 'block';
+  }
+
+  // ---- make an existing element a FIELD (text box -> validated field) ----
+  // Called via the toolbar-adjacent flow; also exports a public hook so a page
+  // author can mark nodes: window.OPE.makeField(el, 'email').
+  function makeField(el, type) {
+    if (!el) return;
+    el.setAttribute('data-ope-field', type || suggestType(fieldValue(el) || el.textContent));
+    if (!el.querySelector('.ope-field-badge')) {
+      var b = document.createElement('span'); b.className = 'ope-field-badge'; el.appendChild(b);
+    }
+    el.classList.add('ope-field-node');
+    el.setAttribute('data-ope-fid', el.getAttribute('data-ope-fid') || ('f' + (++nodeN)));
+    validateField(el);
+  }
+
+  // bootstrap any fields already in the page (saved form re-opened in the engine)
+  function initFields() {
+    document.querySelectorAll('[data-ope-field]').forEach(function (el) {
+      if (!el.querySelector('.ope-field-badge')) {
+        var b = document.createElement('span'); b.className = 'ope-field-badge'; el.appendChild(b);
+      }
+      el.classList.add('ope-field-node');
+      if (!el.getAttribute('data-ope-fid')) el.setAttribute('data-ope-fid', 'f' + (++nodeN));
+      validateField(el);
+    });
+  }
+
+  // ---- convert selected text box into a field (toolbar affordance) ----
+  // A small button on the format bar context: pressing "Field" on a text node
+  // promotes it. Simpler: expose via double-click on a field OR the public hook.
+  // We add a "Make field" action when a TEXT node is selected and not editing.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'F' && e.key !== 'f') return;
+    // plain F only — Ctrl/Cmd/Alt+F belong to the browser (find etc.)
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/input|textarea/i.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (document.body.classList.contains('ope-view')) return;
+    if (selNode && selNode.getAttribute('data-ope-node') === 'text') {
+      makeField(selNode);
+      openFieldType(selNode);
+      setStatus('Marked as a field — choose its type', true);
+      e.preventDefault();
+    }
+  });
+
+  // public hook for page authors / agents: window.OPE.makeField(elOrSelector, type)
+  window.OPE = window.OPE || {};
+  window.OPE.makeField = function (sel, type) {
+    var el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+    makeField(el, type);
+    return el;
+  };
+  window.OPE.suggestType = suggestType;
+
   // ---------- wire up ----------
   function init() {
     buildToolbar();
     initExtras();
+    buildFmtBar();
+    buildFieldTypePanel();
+    initFields();
 
     viewBtn.addEventListener('click', function () { setViewMode(true); });
     viewToggle.addEventListener('click', function () { setViewMode(false); });
 
     dragBtn.addEventListener('click', function () {
-      if (textOn) { // mutually exclusive
-        textBtn.classList.remove('active');
-        textBtn.textContent = '✍️ Edit Text';
-        window._ybTextOnEl.style.display = 'none';
-        document.body.classList.remove('ope-texting');
-        endTextEdit();
-        textOn = false;
-      }
-      dragOn = !dragOn;
-      document.body.classList.toggle('ope-dragging', dragOn);
-      dragBtn.classList.toggle('active', dragOn);
-      dragBtn.textContent = dragOn ? '✋ Dragging (click to stop)' : '🖐 Drag Elements';
-      dragOnEl.style.display = dragOn ? 'block' : 'none';
-      if (!dragOn) setStatus('Drag OFF — layout locked', true);
+      setMode(MODE === 'drag' ? null : 'drag');
+      if (MODE !== 'drag') setStatus('Drag OFF — layout locked', true);
     });
 
     textBtn.addEventListener('click', function () {
-      if (dragOn) { // mutually exclusive
-        dragBtn.classList.remove('active');
-        dragBtn.textContent = '🖐 Drag Elements';
-        dragOnEl.style.display = 'none';
-        document.body.classList.remove('ope-dragging');
-        dragOn = false;
-      }
-      textOn = !textOn;
-      document.body.classList.toggle('ope-texting', textOn);
-      textBtn.classList.toggle('active', textOn);
-      textBtn.textContent = textOn ? '✍️ Editing (click to stop)' : '✍️ Edit Text';
-      window._ybTextOnEl.style.display = textOn ? 'block' : 'none';
-      if (textOn) beginTextEdit();
-      else endTextEdit();
+      setMode(MODE === 'text' ? null : 'text');
     });
 
     saveBtn.addEventListener('click', doSave);
