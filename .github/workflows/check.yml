@@ -93,3 +93,18 @@ jobs:
             echo "::error::mutating stamp_marker left test_stale_marker.py green — the gate proves nothing"
             exit 1
           fi
+
+  pdf-overlay:
+    # Proves the AcroForm overlay pipeline (docs/FORMS-TO-PDF.md) end-to-end: render a flat
+    # PDF with WeasyPrint, overlay an editable field with pikepdf, confirm it is fillable.
+    # Separate job so the heavy PDF deps do not slow/attap the core regression matrix.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: install PDF deps
+        run: pip install weasyprint pikepdf pymupdf
+      - name: AcroForm overlay selftest
+        run: python tools/acroform_overlay.py --selftest
