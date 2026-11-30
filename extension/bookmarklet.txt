@@ -404,6 +404,35 @@ javascript:(function(){var D=prompt('Draggable blocks (CSS selectors, comma sepa
     });
   }
 
+  // Serialize the live DOM for save / pdf / download: returns a CLONE with all
+  // runtime-only state stripped. ONE implementation for all three paths — they
+  // must never drift (a review found doSave and downloadHtml stripping differently).
+  function strippedClone() {
+    var clone = document.documentElement.cloneNode(true);
+    var q = function (s, fn) { Array.prototype.forEach.call(clone.querySelectorAll(s), fn); };
+    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file', function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    q('[data-ope-id]', function (n) { n.removeAttribute('data-ope-id'); });
+    q('[data-ope-ce]', function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-ce'); });
+    q('.ope-text-inner[contenteditable]', function (n) { n.removeAttribute('contenteditable'); });
+    q('[data-ope-handle], .ope-field-badge', function (n) { n.parentNode && n.parentNode.removeChild(n); });
+    q('[data-ope-node],[data-ope-field]', function (n) {
+      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad');
+      n.removeAttribute('contenteditable');
+    });
+    q('.ope-field-node', function (n) { n.classList.remove('ope-field-node'); });
+    // TYPED VALUES: input.value is a live property; outerHTML serialises ATTRIBUTES
+    // only, so a user's typed value would be silently lost. Write it back into the
+    // attribute (textarea -> text content) so it survives save/pdf/download.
+    q('input[data-ope-field], textarea[data-ope-field]', function (n) {
+      if (n.tagName === 'TEXTAREA') n.textContent = n.value;
+      else n.setAttribute('value', n.value);
+    });
+    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
+      b.classList.remove('ope-dragging', 'ope-texting', 'ope-view', 'ope-drawing', 'ope-deleting', 'ope-editelem');
+    });
+    return clone;
+  }
+
   function doSave() {
     // capture any pending text edit (blur may not have fired)
     var active = document.activeElement;
@@ -415,26 +444,9 @@ javascript:(function(){var D=prompt('Draggable blocks (CSS selectors, comma sepa
     var wasView = document.body.classList.contains('ope-view');
     var wasMode = (typeof MODE !== 'undefined') ? MODE : (dragOn ? 'drag' : (textOn ? 'text' : null));
 
-    // Serialize a CLONE of the live DOM and strip runtime-only state from the
-    // clone — the live page is NEVER mutated. (A previous version stripped the
-    // resize handle + validation badges from the live DOM; after the first save
-    // the editor was degraded until reload. A clone fixes that class of bug.)
-    var clone = document.documentElement.cloneNode(true);
-    var q = function (s, fn) { Array.prototype.forEach.call(clone.querySelectorAll(s), fn); };
-    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file', function (n) { n.parentNode && n.parentNode.removeChild(n); });
-    q('[data-ope-id]', function (n) { n.removeAttribute('data-ope-id'); });
-    q('[data-ope-ce]', function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-ce'); });
-    q('.ope-text-inner[contenteditable]', function (n) { n.removeAttribute('contenteditable'); });
-    q('[data-ope-handle], .ope-field-badge', function (n) { n.parentNode && n.parentNode.removeChild(n); });
-    q('[data-ope-node]', function (n) {
-      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad');
-      n.removeAttribute('contenteditable');
-    });
-    q('.ope-field-node', function (n) { n.classList.remove('ope-field-node'); });
-    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
-      b.classList.remove('ope-dragging', 'ope-texting', 'ope-view', 'ope-drawing', 'ope-deleting', 'ope-editelem');
-    });
-
+    // Serialize a CLONE of the live DOM (strippedClone) — the live page is NEVER
+    // mutated, so the resize handle and validation badges keep working after save.
+    var clone = strippedClone();
     var html = '<!DOCTYPE html>\n' + clone.outerHTML;
     var ver = currentVersion();
     var payload = { html: html, ope_ver: ver, changes: changes, page: PAGE };
@@ -493,22 +505,7 @@ javascript:(function(){var D=prompt('Draggable blocks (CSS selectors, comma sepa
     var wasView = document.body.classList.contains('ope-view');
     var wasMode = (typeof MODE !== 'undefined') ? MODE : (dragOn ? 'drag' : (textOn ? 'text' : null));
 
-    var clone = document.documentElement.cloneNode(true);
-    var q = function (s, fn) { Array.prototype.forEach.call(clone.querySelectorAll(s), fn); };
-    q('#ope-editbar, #ope-view-toggle, style#ope-v2-style, style#ope-extras-style, #ope-fmtbar, #ope-ftype, #ope-img-file', function (n) { n.parentNode && n.parentNode.removeChild(n); });
-    q('[data-ope-id]', function (n) { n.removeAttribute('data-ope-id'); });
-    q('[data-ope-ce]', function (n) { n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-ce'); });
-    q('.ope-text-inner[contenteditable]', function (n) { n.removeAttribute('contenteditable'); });
-    q('[data-ope-handle], .ope-field-badge', function (n) { n.parentNode && n.parentNode.removeChild(n); });
-    q('[data-ope-node]', function (n) {
-      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad');
-      n.removeAttribute('contenteditable');
-    });
-    q('.ope-field-node', function (n) { n.classList.remove('ope-field-node'); });
-    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
-      b.classList.remove('ope-dragging', 'ope-texting', 'ope-view', 'ope-drawing', 'ope-deleting', 'ope-editelem');
-    });
-
+    var clone = strippedClone();
     var html = '<!DOCTYPE html>\n' + clone.outerHTML;
     var payload = { html: html, page: PAGE };
 
@@ -770,21 +767,10 @@ javascript:(function(){var D=prompt('Draggable blocks (CSS selectors, comma sepa
 
   // ---------------- download (file:// safe) ----------------
   function downloadHtml() {
-    var clone = document.documentElement.cloneNode(true);
-    ['#ope-editbar', '#ope-view-toggle', 'style#ope-v2-style', 'style#ope-extras-style', '.ope-guide', '#ope-fmtbar', '#ope-ftype', '#ope-img-file']
-      .forEach(function (s) { Array.prototype.forEach.call(clone.querySelectorAll(s), function (n) { n.parentNode.removeChild(n); }); });
-    Array.prototype.forEach.call(clone.querySelectorAll('[contenteditable],[data-ope-id]'), function (n) {
-      n.removeAttribute('contenteditable'); n.removeAttribute('data-ope-id');
-    });
-    // v1.2: drop runtime-only handle/badge elements and validation state from the clone
-    Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-handle], .ope-field-badge'), function (n) { n.parentNode && n.parentNode.removeChild(n); });
-    Array.prototype.forEach.call(clone.querySelectorAll('[data-ope-node]'), function (n) {
-      n.classList.remove('ope-selected', 'ope-field-ok', 'ope-field-bad'); n.removeAttribute('contenteditable');
-    });
-    Array.prototype.forEach.call(clone.querySelectorAll('.ope-field-node'), function (n) { n.classList.remove('ope-field-node'); });
-    Array.prototype.forEach.call(clone.querySelectorAll('body'), function (b) {
-      b.classList.remove('ope-view', 'ope-dragging', 'ope-texting', 'ope-deleting', 'ope-drawing', 'ope-editelem');
-    });
+    // Same shared strip as doSave/doPDF (strippedClone) plus the transient .ope-guide
+    // rule-preview line, which only exists mid-draw.
+    var clone = strippedClone();
+    Array.prototype.forEach.call(clone.querySelectorAll('.ope-guide'), function (n) { n.parentNode && n.parentNode.removeChild(n); });
     var blob = new Blob(['<!DOCTYPE html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

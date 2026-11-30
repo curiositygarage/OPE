@@ -249,6 +249,13 @@ const RED = '\x1b[31m', GREEN = '\x1b[32m', RESET = '\x1b[0m';
       try {
         if (!document.querySelector('[data-ope-node="text"]')) document.getElementById('ope-box').click();
       } catch (e) {}
+      // type into a real field first — the typed value must survive save (it is a
+      // live property; outerHTML serialises attributes only, so the engine must sync it)
+      await page.evaluate(() => {
+        const el = document.getElementById('f-email');
+        el.value = 'kept@value.com';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
       const dlPromise = page.waitForEvent('download', { timeout: 5000 }).catch(() => null);
       await page.evaluate(() => { document.getElementById('ope-save').click(); });
       const dl = await dlPromise;
@@ -262,6 +269,7 @@ const RED = '\x1b[31m', GREEN = '\x1b[32m', RESET = '\x1b[0m';
       const baked = (pat) => new RegExp(pat).test(html);
       const ok =
         baked('data-ope-node="image"') && baked('data-ope-node="text"') && // nodes persist
+        baked('kept@value.com') &&                                          // typed field value survives
         !baked('id="ope-fmtbar"') && !baked('id="ope-ftype"') &&           // floating UI not baked
         !baked('id="ope-img-file"') && !baked('data-ope-handle') &&        // runtime bits not baked
         !baked('contenteditable="true"') && !baked('ope-selected');
