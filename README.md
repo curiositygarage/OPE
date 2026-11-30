@@ -49,6 +49,11 @@ removed**; the five original buttons behave as before.
   `--draggable/--editable`, `--units mm --mm-anchor '#sheet' --mm-width 148`, `--start edit`,
   `--remove` or `--force`. Keeps a `.bak`, is idempotent, and refuses to stack a second engine.
 - `docs/CAPABILITY-DIFF.md` — the measured comparison against the previous release.
+- `tools/acroform_overlay.py` + `docs/FORMS-TO-PDF.md` — **extension:** turn a built OPE HTML form
+  into an **editable PDF form**. WeasyPrint flattens `<input>` to plain text, so the overlay injects
+  real AcroForm field widgets at the browser-measured field positions (pikepdf; no Acrobat/pdftk).
+  Proven by `python3 tools/acroform_overlay.py --selftest`. HTML-native validation is the engine
+  feature; this is the separate PDF-conversion step.
 
 Independent verification of this release (marker-by-marker grep, line-level defect confirmation,
 and the CI gates run against the merged tree) is recorded in `docs/CAPABILITY-DIFF.md`.
